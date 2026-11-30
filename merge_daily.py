@@ -1346,6 +1346,13 @@ def run_ffmpeg_batch(
         "-map", "[outa]",
         "-c:v", "libx264",
         "-profile:v", "high",
+        # Cadence déclarée à l'encodeur (issue #162). Sans elle, certaines
+        # versions de ffmpeg (celle de Debian, donc de l'image Docker) ne la
+        # propagent pas au travers du concat : libx264 prend alors l'inverse
+        # de la base de temps, 1/15360, pour une cadence, croit à 15 360
+        # images par seconde et annonce le niveau 6.2, que iOS refuse de lire.
+        # Le filtre fps du graphe fixe déjà cette cadence : -r ne la change pas.
+        "-r", f"{target_fps:g}",
         "-pix_fmt", "yuv420p",
         "-preset", preset,
         "-crf", str(crf),
@@ -2081,6 +2088,9 @@ def purger_anciens(args, timezone: ZoneInfo, aujourdhui: dt.date | None = None) 
                         continue
                 for cle, source in zip(cles, sources):
                     source.unlink(missing_ok=True)
+                    # Son segment normalisé et sa vignette partent ensuite,
+                    # dans _elaguer_derives(), avec ceux des purges d'avant
+                    # (issue #165).
                     clips[cle]["purged_at"] = maintenant
                     purges += 1
             if purges:
@@ -2153,9 +2163,119 @@ def purger_anciens(args, timezone: ZoneInfo, aujourdhui: dt.date | None = None) 
                 supprimes += 1
         _retirer_dossiers_vides(racine)
 
+    supprimes += _elaguer_derives(args, state_path, aujourdhui)
+
     if supprimes:
         print(msg("purge_resume", n=supprimes))
         journal(msg("purge_resume", n=supprimes))
+    return supprimes
+
+
+# Vignettes par genre de média : les racines où vit leur source, dans l'ordre
+# de serve.resolve_media(). Une vignette « clip/x/y.jpg » est celle de
+# « x/y.mp4 », pris du normalisé, du brut ou de l'écarté.
+def _racines_vignettes(args, input_dir: Path) -> dict:
+    return {
+        "clip": [args.normalized_output.resolve(), input_dir,
+                 args.excluded_output.resolve()],
+        "daily": [args.output.resolve()],
+        "weekly": [args.weekly_output.resolve()],
+        "monthly": [args.monthly_output.resolve()],
+        "direct": [args.live_output.resolve()],
+    }
+
+
+# Nom d'un clip tel que l'écrit blink_models.target_path(), sous
+# <caméra>/<AAAA-MM>/ : l'instant d'enregistrement (UTC) ouvre le nom.
+NOM_CLIP = re.compile(
+    r"^(?P<jour>\d{4}-\d{2}-\d{2})_\d{2}-\d{2}-\d{2}Z_.+_[0-9a-f]{12}\.mp4$")
+# Un clip téléchargé existe sur disque un court instant avant d'être inscrit
+# au registre : un fichier aussi récent n'est jamais pris pour un orphelin.
+ORPHELIN_AGE_MIN_S = 3600
+
+
+def _purger_orphelins(input_dir: Path, clips: dict, jours: int,
+                      aujourdhui: dt.date) -> int:
+    """Efface les bruts qu'aucune entrée du registre ne désigne plus (#165).
+
+    La conservation parcourt le registre : un fichier qu'il ne connaît pas
+    lui échappait à jamais. Ce sont surtout les copies du bug #151 (un Sync
+    Module qui listait deux fois le même enregistrement, avant la 0.30.1) :
+    chaque copie était téléchargée, et l'entrée ne gardait que la dernière.
+    Constaté sur une installation réelle : 131 fichiers sur 132 de ces
+    orphelins étaient identiques, octet pour octet, au clip inscrit au même
+    instant. Seul un nom au format de l'application, à sa place, plus ancien
+    que la durée choisie d'après l'instant qu'il porte, et non modifié depuis
+    une heure, est effacé."""
+    connus = {str(entry.get("path")) for entry in clips.values()
+              if isinstance(entry, dict) and entry.get("path")}
+    limite_mtime = time.time() - ORPHELIN_AGE_MIN_S
+    supprimes = 0
+    for fichier in input_dir.glob("*/*/*.mp4"):
+        nom = NOM_CLIP.match(fichier.name)
+        if not nom or fichier.relative_to(input_dir).as_posix() in connus:
+            continue
+        try:
+            jour = dt.date.fromisoformat(nom.group("jour"))
+            if (aujourdhui - jour).days <= jours or fichier.stat().st_mtime > limite_mtime:
+                continue
+        except (ValueError, OSError):
+            continue
+        fichier.unlink(missing_ok=True)
+        supprimes += 1
+    return supprimes
+
+
+def _elaguer_derives(args, state_path: Path, aujourdhui: dt.date) -> int:
+    """Efface ce qui ne se rapporte plus à rien (issue #165).
+
+    La conservation effaçait le brut, jamais ce qu'on en tire : le segment
+    normalisé (un cache de l'assemblage, qui ne sert plus une fois le brut
+    purgé) et les vignettes, qui s'accumulaient par milliers, celles des
+    caméras retirées du compte comprises. Une vignette part quand son média
+    n'existe plus dans aucune de ses racines ; elle se refabrique à la
+    demande si jamais il revient. Une racine absente (disque démonté) suspend
+    l'élagage de son genre plutôt que de tout effacer."""
+    input_dir = args.input.resolve()
+    supprimes = 0
+
+    normalized_dir = args.normalized_output.resolve()
+    if normalized_dir.is_dir():
+        for entry in read_registry(state_path).values():
+            if not isinstance(entry, dict) or not entry.get("purged_at"):
+                continue
+            chemin = entry.get("path")
+            if not isinstance(chemin, str) or not chemin:
+                continue
+            segment = (normalized_dir / chemin).resolve()
+            if runtime.est_relatif_a(segment, normalized_dir) and segment.is_file():
+                segment.unlink(missing_ok=True)
+                supprimes += 1
+        _retirer_dossiers_vides(normalized_dir)
+
+    if args.keep_clips_days and input_dir.is_dir():
+        with runtime.verrou("registre", "conservation", stale_after=60, attente=10):
+            orphelins = _purger_orphelins(
+                input_dir, read_registry(state_path), args.keep_clips_days, aujourdhui)
+        if orphelins:
+            _retirer_dossiers_vides(input_dir)
+        supprimes += orphelins
+
+    vignettes = input_dir.parent / ".blink_thumbs"
+    for genre, racines in _racines_vignettes(args, input_dir).items():
+        dossier = vignettes / genre
+        principale = input_dir if genre == "clip" else racines[0]
+        if not dossier.is_dir() or not principale.is_dir():
+            continue
+        for vignette in dossier.rglob("*.jpg"):
+            if vignette.name.endswith(".tmp.jpg"):
+                continue  # en cours de fabrication (serve.send_thumb)
+            relatif = vignette.relative_to(dossier).with_suffix(".mp4")
+            if any((racine / relatif).is_file() for racine in racines):
+                continue
+            vignette.unlink(missing_ok=True)
+            supprimes += 1
+        _retirer_dossiers_vides(dossier)
     return supprimes
 
 

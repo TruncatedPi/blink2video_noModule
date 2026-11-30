@@ -232,5 +232,114 @@ class Reglages(Base):
         self.assertIn("merge --loop 5 --purge-only", commande)
 
 
+class Derives(Base):
+    """Issue #165 : le normalisé et les vignettes suivent le brut."""
+
+    def fichier(self, *parties) -> Path:
+        chemin = self.racine.joinpath(*parties)
+        chemin.parent.mkdir(parents=True, exist_ok=True)
+        chemin.write_bytes(b"x")
+        return chemin
+
+    def test_normalise_et_vignette_partent_avec_le_brut(self):
+        self.clip("a", VIEUX)
+        recent = self.clip("b", RECENT)
+        segment_vieux = self.fichier("normalized", "Salon", "a.mp4")
+        segment_recent = self.fichier("normalized", "Salon", "b.mp4")
+        vignette_vieille = self.fichier(".blink_thumbs", "clip", "Salon", "a.jpg")
+        vignette_recente = self.fichier(".blink_thumbs", "clip", "Salon", "b.jpg")
+
+        self.assertEqual(self.purger(keep_clips_days=2, purge_only=True), 3)
+
+        self.assertFalse(segment_vieux.exists() or vignette_vieille.exists())
+        self.assertTrue(recent.exists() and segment_recent.exists()
+                        and vignette_recente.exists())
+
+    def test_purge_d_avant_rattrapee(self):
+        """Un brut purgé par une version antérieure laissait son normalisé."""
+        self.clip("a", VIEUX)
+        self.registre["a"]["purged_at"] = "2026-10-01T00:00:00+00:00"
+        (self.racine / "clips" / "Salon" / "a.mp4").unlink()
+        (self.racine / "clips" / md.DOWNLOAD_STATE).write_text(
+            json.dumps({"version": 2, "clips": self.registre}), encoding="utf-8")
+        segment = self.fichier("normalized", "Salon", "a.mp4")
+
+        self.purger(keep_clips_days=2, purge_only=True)
+
+        self.assertFalse(segment.exists())
+
+    def test_vignettes_orphelines_de_chaque_genre(self):
+        self.clip("a", RECENT)
+        gardees = [
+            self.fichier(".blink_thumbs", "clip", "Salon", "a.jpg"),
+            self.fichier(".blink_thumbs", "daily", "Salon", "j_Salon.jpg"),
+            self.fichier(".blink_thumbs", "clip", "Salon", "c.tmp.jpg"),
+        ]
+        self.fichier("daily", "Salon", "j_Salon.mp4")
+        # Clip écarté : sa vignette reste, le média vit dans Blink_Excluded.
+        self.fichier("excluded", "Salon", "e.mp4")
+        gardees.append(self.fichier(".blink_thumbs", "clip", "Salon", "e.jpg"))
+        orphelines = [
+            self.fichier(".blink_thumbs", "clip", "Ancienne", "z.jpg"),
+            self.fichier(".blink_thumbs", "daily", "Salon", "vieux_Salon.jpg"),
+            self.fichier(".blink_thumbs", "direct", "Salon", "d.jpg"),
+        ]
+
+        self.assertEqual(self.purger(keep_clips_days=2, purge_only=True), 3)
+
+        self.assertTrue(all(v.exists() for v in gardees))
+        self.assertFalse(any(v.exists() for v in orphelines))
+        self.assertFalse((self.racine / ".blink_thumbs" / "clip" / "Ancienne").exists())
+
+    def test_racine_absente_rien_n_est_efface(self):
+        """Disque des journalières démonté : ses vignettes attendent."""
+        vignette = self.fichier(".blink_thumbs", "daily", "Salon", "j_Salon.jpg")
+        (self.racine / "daily").rmdir()
+        self.purger(keep_clips_days=2, purge_only=True)
+        self.assertTrue(vignette.exists())
+
+
+class Orphelins(Base):
+    """Issue #165 : un brut qu'aucune entrée ne désigne (copie du bug #151,
+    dossier déplacé) échappait à la conservation, qui parcourt le registre."""
+
+    def orphelin(self, jour, nom_fin="1234_0123456789ab", *, age_s=7200) -> Path:
+        chemin = (self.racine / "clips" / "Salon" / jour.strftime("%Y-%m")
+                  / f"{jour.isoformat()}_10-00-00Z_Salon_{nom_fin}.mp4")
+        chemin.parent.mkdir(parents=True, exist_ok=True)
+        chemin.write_bytes(mp4_structurel())
+        instant = time.time() - age_s
+        os.utime(chemin, (instant, instant))
+        return chemin
+
+    def test_orphelin_ancien_efface_avec_sa_vignette(self):
+        inscrit = self.clip("a", RECENT)
+        orphelin = self.orphelin(VIEUX)
+        vignette = self.racine / ".blink_thumbs" / "clip" / orphelin.relative_to(
+            self.racine / "clips").with_suffix(".jpg")
+        vignette.parent.mkdir(parents=True, exist_ok=True)
+        vignette.write_bytes(b"x")
+
+        self.assertEqual(self.purger(keep_clips_days=2, purge_only=True), 2)
+
+        self.assertFalse(orphelin.exists() or vignette.exists())
+        self.assertTrue(inscrit.exists())
+
+    def test_ce_qui_reste(self):
+        self.clip("a", RECENT)
+        gardes = [
+            self.orphelin(VIEUX, age_s=60),            # tout juste écrit, pas encore inscrit
+            self.orphelin(RECENT),                     # dans la durée choisie
+            self.orphelin(VIEUX, "pas-une-empreinte"),  # nom étranger au format
+        ]
+        self.purger(keep_clips_days=2, purge_only=True)
+        self.assertTrue(all(f.exists() for f in gardes))
+
+    def test_sans_conservation_des_clips_rien_ne_part(self):
+        orphelin = self.orphelin(VIEUX)
+        self.purger(keep_daily_days=2)
+        self.assertTrue(orphelin.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
