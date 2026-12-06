@@ -75,9 +75,9 @@ lancement et les principaux réglages.
 - Surveillance continue et alerte : caméra hors ligne, batterie faible,
   détection coupée, ou rien d'enregistré depuis deux jours. Alerte à acquitter,
   sourdine par caméra.
-- Français et anglais partout : interface web, notifications, et la sortie
-  console de chaque commande. Détecté depuis le navigateur, changeable
-  depuis la page.
+- Français, anglais et allemand partout : interface web, notifications, et
+  la sortie console de chaque commande. Détecté depuis le navigateur,
+  changeable depuis la page.
 - Logiciel autonome pour Windows, Linux et macOS, ffmpeg inclus.
 
 ## Captures d'écran
@@ -216,8 +216,9 @@ tout seul sur une page de connexion : votre adresse, votre mot de passe, puis
 le code que Blink envoie. Seul un jeton de session est conservé, jamais le mot
 de passe.
 Lors de la toute première utilisation, le panneau Réglages s'ouvre ensuite
-automatiquement. Vérifiez notamment le dossier des vidéos et le fuseau puis
-cliquez sur « Appliquer » : aucun clip n'est téléchargé avant cette validation.
+automatiquement. Vérifiez notamment le dossier des vidéos (le fuseau est déjà
+celui du navigateur) puis cliquez sur « Appliquer » : aucun clip n'est
+téléchargé avant cette validation.
 La surveillance, le rapatriement des clips et l'assemblage démarrent alors,
 chacun à son rythme, et les clips apparaissent au fur et à mesure. Ce parcours
 n'est pas répété lorsque le dossier des vidéos est changé.

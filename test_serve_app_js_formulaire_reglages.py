@@ -67,7 +67,7 @@ class TestsFormulaireReglages(unittest.TestCase):
             fragments.append(correspondance.group(0))
         cls.javascript = "\n".join(fragments)
 
-    def _executer(self, ouvertures=None, actions=None):
+    def _executer(self, ouvertures=None, actions=None, fuseau_navigateur=""):
         script = r"""
 const params = JSON.parse(process.argv[1]);
 const evenements = [], captures = [];
@@ -84,6 +84,7 @@ const ids = [
   'doorbellAlertsEnabled', 'doorbellChimeEnabled', 'doorbellAutoRecord', 'doorbellAutoRecordSeconds', 'doorbellPollSeconds',
   'tabGeneral', 'tabVideo', 'tabAcces', 'tabAlertes', 'tailleCartes', 'uniteTemperature', 'barrePagination', 'masquerDetections',
   'panelGeneral', 'panelVideo', 'panelAcces', 'panelAlertes',
+  'fuseauNavigateur', 'fuseauNavigateurTexte', 'fuseauNavigateurUtiliser',
 ];
 class Element {
   constructor(id) {
@@ -109,6 +110,7 @@ class Element {
   set value(valeur) { this.valeur = String(valeur); }
   get value() { return this.valeur; }
   addEventListener(type, fonction) { this.ecouteurs[type] = fonction; }
+  replaceChildren(...enfants) { this.options = enfants.map((o) => o.value); }
   showModal() {
     evenements.push('showModal');
     captures.push(capturer());
@@ -147,12 +149,18 @@ globalThis.fetch = async (url, options) => {
     return reponseCourante.reglages;
   }};
 };
+globalThis.document = {createElement: () => ({})};
+globalThis.tf = (cle, valeurs) => `${cle}:${valeurs.zone}`;
 """ + self.javascript + r"""
+// Fuseau du navigateur fixé par le test : sans quoi le résultat dépendrait
+// de la machine (UTC sur la CI). Déclarée après la tranche, elle l'emporte.
+function fuseauDuNavigateur() { return params.fuseauNavigateur; }
 function capturer() {
   return {
     portActuel,
     champs: Object.fromEntries(ids.map((id) => [id, {
       value: $(id).value, checked: $(id).checked, disabled: $(id).disabled,
+      options: $(id).options, textContent: $(id).textContent,
       hidden: $(id).hidden, dataset: {...$(id).dataset},
     }])),
   };
@@ -194,6 +202,7 @@ function capturer() {
             [self.node, "-e", script, json.dumps({
                 "ouvertures": ouvertures if ouvertures is not None else [{"reglages": REGLAGES}],
                 "actions": actions or [],
+                "fuseauNavigateur": fuseau_navigateur,
             })],
             capture_output=True, text=True, encoding="utf-8", check=True, timeout=60,
         )
@@ -270,8 +279,11 @@ function capturer() {
             "reglages": dict(REGLAGES, timestamp=False),
         }], [{"type": "case", "id": "timestamp", "checked": True}])
         premiere = resultat["captures"][0]
-        for identifiant in ("fontSize", "fontColor", "boxOpacity", "clock"):
+        for identifiant in ("fontSize", "fontColor", "boxOpacity"):
             self.assertTrue(premiere["champs"][identifiant]["disabled"])
+        # Le format de l'heure règle aussi l'heure des clips dans la page
+        # (issue #160) : jamais grisé.
+        self.assertFalse(premiere["champs"]["clock"]["disabled"])
         apres_coche = resultat["apresActions"][0]
         for identifiant in ("fontSize", "fontColor", "boxOpacity", "clock"):
             self.assertFalse(apres_coche["champs"][identifiant]["disabled"])
@@ -286,6 +298,44 @@ function capturer() {
             "fetch", "json", "chargerSourdine", "chargerSuppressionAuto", "showModal",
         ])
         self.assertEqual(len(resultat["captures"]), 1)
+
+    # ── Fuseau horaire (issue #178) ──────────────────────────────────────
+    def test_fuseau_liste_complete_et_valeur_enregistree_gardee(self):
+        resultat = self._executer([{"reglages": dict(REGLAGES, timezone="Etc/GMT+5")}],
+                                  fuseau_navigateur="Europe/London")
+        fuseau = resultat["final"]["champs"]["timezone"]
+        self.assertEqual(fuseau["value"], "Etc/GMT+5")
+        # Tous les fuseaux du moteur, plus l'enregistré et celui du navigateur.
+        self.assertGreater(len(fuseau["options"]), 300)
+        for nom in ("Etc/GMT+5", "Europe/London", "UTC", "America/New_York"):
+            self.assertIn(nom, fuseau["options"])
+        self.assertEqual(fuseau["options"], sorted(fuseau["options"]))
+
+    def test_premiere_configuration_prend_le_fuseau_du_navigateur(self):
+        resultat = self._executer([{"initiale": True, "reglages": REGLAGES}],
+                                  fuseau_navigateur="Europe/London")
+        champs = resultat["final"]["champs"]
+        self.assertEqual(champs["timezone"]["value"], "Europe/London")
+        self.assertTrue(champs["fuseauNavigateur"]["hidden"])
+
+    def test_ouverture_ordinaire_garde_le_reglage_et_signale_l_ecart(self):
+        resultat = self._executer([{"reglages": REGLAGES}], [
+            {"type": "clic", "id": "fuseauNavigateurUtiliser"},
+        ], fuseau_navigateur="Europe/London")
+        avant = resultat["captures"][0]["champs"]
+        self.assertEqual(avant["timezone"]["value"], "Europe/Paris")
+        self.assertFalse(avant["fuseauNavigateur"]["hidden"])
+        self.assertEqual(avant["fuseauNavigateurTexte"]["textContent"],
+                         "reglages.timezone.browser:Europe/London")
+        apres = resultat["apresActions"][0]["champs"]
+        self.assertEqual(apres["timezone"]["value"], "Europe/London")
+        self.assertTrue(apres["fuseauNavigateur"]["hidden"])
+
+    def test_navigateur_sans_fuseau_ne_change_rien(self):
+        resultat = self._executer([{"initiale": True, "reglages": REGLAGES}])
+        champs = resultat["final"]["champs"]
+        self.assertEqual(champs["timezone"]["value"], "Europe/Paris")
+        self.assertTrue(champs["fuseauNavigateur"]["hidden"])
 
     def test_configuration_initiale_appel_ou_serveur_bloque_echap(self):
         for initiale in (False, True):

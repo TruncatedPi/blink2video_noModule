@@ -289,6 +289,91 @@ LIBELLES = {
         "purge_resume": "Retention: {n} file(s) deleted",
         "purges_manuelles": "Raw clips deleted or brought back by hand: {n} (daily videos kept as they are)",
     },
+    "de": {
+        "aide_desc": "Inkrementelles Zusammenfügen der Blink-Clips pro Kamera: ein Video pro Tag, dann Zusammenfassungen pro ISO-Woche und Monat.",
+        "aide_normalized": "Ablage der normalisierten Clips mit Zeitstempel, aus denen alle zusammengefügten Videos entstehen",
+        "aide_no_weekly": "die Wochenzusammenfassungen nicht (neu) erstellen",
+        "aide_no_monthly": "die Monatszusammenfassungen nicht (neu) erstellen",
+        "aide_no_timestamp": "Datum und Uhrzeit nicht ins Bild einblenden",
+        "aide_excluded_output": "Ordner, in dem aussortierte Clips abgelegt werden",
+        "aide_exclude": "Clips aussortieren (Pfad unter Blink_Clips, Blink_Normalized oder Blink_Excluded): die Rohdatei wandert nach Blink_Excluded, das Segment wird gelöscht, der Clip wird weder erneut heruntergeladen noch zusammengefügt",
+        "aide_include": "ein Aussortieren rückgängig machen: die Rohdatei kommt aus Blink_Excluded zurück und der Clip wird neu normalisiert",
+        "aide_date": "auf ein lokales Datum JJJJ-MM-TT beschränken",
+        "aide_camera": "auf eine Kamera beschränken",
+        "aide_force": "neu erstellen, auch wenn sich nichts geändert hat",
+        "aide_font": "Pfad zu einer .ttf-Schrift für den eingeblendeten Zeitstempel",
+        "aide_font_size": "Größe des eingeblendeten Zeitstempels in Pixeln, 8 bis 500 (Standard: proportional zur Videohöhe)",
+        "aide_font_color": "Farbe des eingeblendeten Zeitstempels: ein Name (white, yellow...) oder hexadezimal (#RRGGBB, 0xRRGGBB), wahlweise @Deckkraft (z. B. white@0.8), Standard white",
+        "aide_box_opacity": "Deckkraft des Kastens hinter dem Zeitstempel, 0.0 (unsichtbar) bis 1.0 (deckend), Standard 0.55",
+        "aide_clock": "Format der eingeblendeten Uhrzeit: 24h (14:05:09, Standard) oder 12h (02:05:09 PM)",
+        "aide_preset": "libx264-Preset (ultrafast..veryslow), Standard veryfast",
+        "aide_crf": "libx264-Qualität (0-51, niedriger = bessere Qualität), Standard 21",
+        "registre_inconnu": "  Im Register unbekannt, ignoriert: {identity}",
+        "clip_exclu": "  Aussortiert: {identity}",
+        "clip_reintegre": "  Wieder aufgenommen: {identity}",
+        "clip_reintegre_brut_absent": "  Wieder aufgenommen: {identity} (Rohdatei fehlt, blink2video.py neu starten)",
+        "ffmpeg_introuvable": "FFmpeg nicht gefunden. imageio-ffmpeg installieren oder ffmpeg zum PATH hinzufügen.",
+        "drawtext_absent": "Das verwendete ffmpeg enthält den Filter drawtext nicht (ohne libfreetype gebaut). Bitte ein vollständiges ffmpeg verwenden (z. B. gyan.dev unter Windows oder 'apt install ffmpeg' unter Linux).",
+        "horodatage_echec_police": "Das Einblenden des Zeitstempels schlägt mit der Schrift {police} fehl:\n{detail}",
+        "horodatage_echec_sans_message": "ohne Meldung fehlgeschlagen",
+        "horodatage_vide": "Das Einblenden des Zeitstempels zeichnet mit der Schrift {police} nichts (Testbild komplett schwarz). Schrift für drawtext nicht lesbar oder Datumsformat von der libc nicht unterstützt.",
+        "police_introuvable": "Schrift nicht gefunden: {chemin}",
+        "police_absente": "Keine TrueType-Schrift zum Einblenden des Zeitstempels gefunden. Eine .ttf-Datei (z. B. DejaVuSans-Bold.ttf) neben {fichier} legen oder --font /pfad/zur/schrift.ttf angeben.",
+        "registre_illisible": "Download-Register nicht lesbar: {chemin}",
+        "duree_introuvable": "Dauer für {nom} nicht gefunden",
+        "duree_invalide": "ungültige Dauer für {nom}",
+        "flux_video_introuvable": "Videostream für {nom} nicht gefunden",
+        "resolution_introuvable": "Auflösung für {nom} nicht gefunden",
+        "chemin_hors_racines": "Pfad außerhalb von {racines}: {valeur}",
+        "ffmpeg_silencieux": "FFmpeg seit mehr als {secondes} s stumm, Prozess beendet (wird beim nächsten Durchlauf fortgesetzt)",
+        "mp4_invalide": "FFmpeg hat kein gültiges MP4 erzeugt",
+        "copie_refusee": "  Streamkopie abgelehnt, der Zeitraum wird neu kodiert",
+        "periode_deja_a_jour": "Bereits aktuell: {nom} ({jours} Tag(e))",
+        "periode_assemblage": "Zusammenfügen: {label} / {camera} / {jours} Tag(e)",
+        "echec_generique": "  Fehlgeschlagen: {erreur}",
+        "cree": "  Erstellt: {destination}",
+        "periode_supprimee": "Gelöscht (leerer Zeitraum): {periode}",
+        "periode_protegee": "Unverändert belassen: {periode} (ein Tag hat sowohl seine Quelle als auch sein Tagesvideo verloren)",
+        "assemblage_deja_en_cours": "Zusammenfügen läuft bereits ({erreur}). Nichts zu tun.",
+        "normalisation_titre": "Normalisierung: {total} Clip(s) zu kodieren",
+        "echec_normalisation": "    Fehlgeschlagen: {erreur}",
+        "normalisation_resume": "Normalisierung: {encoded} Clip(s) kodiert, {reused} wiederverwendet.",
+        "erreur_generique": "Fehler: {erreur}",
+        "aucun_groupe": "Keine Clipgruppe zum Zusammenfügen.",
+        "cache_supprime": "Alter Cache gelöscht: {chemin}",
+        "jour_reportee_source": "  Verschoben (Quelle fehlt oder ungültig): {nom}",
+        "jour_supprimee": "Gelöscht (kein Clip mehr): {nom}",
+        "jour_reportee_partielle": "  Verschoben (teilweise kodiert): {nom}",
+        "jour_deja_a_jour": "Bereits aktuell: {nom} ({clips} Clip(s))",
+        "jour_assemblage": "  [{index}/{total}] Zusammenfügen: {jour} / {camera} / {clips} Clip(s)",
+        "stock_normalise": "Normalisierte Ablage: {n} veraltete(s) Segment(e) gelöscht",
+        "journalieres_resume": "Tagesvideos: {built} erstellt, {skipped} bereits aktuell, {failed} fehlgeschlagen.",
+        "agregats_reportes": "Zusammenfassungen verschoben: mindestens ein ausgewählter Tag hat eine nicht verfügbare Quelle.",
+        "label_hebdomadaires": "Wöchentlich",
+        "label_mensuelles": "Monatlich",
+        "periode_titre": "\n{label}:",
+        "periode_resume": "{label}: {built} erstellt, {skipped} bereits aktuell, {failed} fehlgeschlagen.",
+        "couleur_invalide": "Ungültige Farbe: {valeur!r}. Ein Name (white, yellow...) oder ein Hexadezimalcode (#RRGGBB, 0xRRGGBB), wahlweise gefolgt von @Deckkraft (z. B. white@0.8).",
+        "taille_police_invalide": "Ungültige Schriftgröße: {valeur!r} (8 bis 500).",
+        "opacite_invalide": "Ungültige Deckkraft: {valeur!r} (0.0 bis 1.0).",
+        "motif_structure_mp4": "Struktur=MP4-Box fehlt, abgeschnitten oder kein Video",
+        "motif_outil_absent": "Werkzeug=weder ffprobe noch ffmpeg verfügbar",
+        "motif_aucun": "keiner (die Datei ist gültig)",
+        "motif_diagnostic_impossible": "Diagnose unmöglich ({erreur})",
+        "travail_preparation_clips": "Clips werden vorbereitet",
+        "travail_assemblage_videos": "Videos werden zusammengefügt",
+        "aide_keep_clips": "Rohclips nach N Tagen löschen, jeweils einen ganzen Tag, sobald sein Tagesvideo erstellt ist (0: für immer behalten)",
+        "aide_keep_daily": "Tagesvideos nach N Tagen löschen, sobald ihre Rohclips weg sind (0: für immer behalten)",
+        "aide_keep_weekly": "Wochenvideos nach N Tagen löschen, sobald ihre Tagesvideos weg sind (0: für immer behalten)",
+        "aide_keep_monthly": "Monatsvideos nach N Tagen löschen, sobald ihre Tagesvideos weg sind (0: für immer behalten)",
+        "aide_keep_live": "aufgezeichnete Live-Ansichten nach N Tagen löschen (0: für immer behalten)",
+        "aide_keep_snapshots": "Schnappschüsse nach N Tagen löschen (0: für immer behalten)",
+        "aide_purge_only": "nur die Aufbewahrung anwenden, nichts zusammenfügen",
+        "purge_echec": "Aufbewahrung in diesem Durchlauf nicht angewendet: {erreur}",
+        "jour_purge_fige": "Unverändert belassen (Clips bereits durch die Aufbewahrung gelöscht): {nom}",
+        "purge_resume": "Aufbewahrung: {n} Datei(en) gelöscht",
+        "purges_manuelles": "Von Hand gelöschte oder zurückgeholte Rohclips: {n} (Tagesvideos bleiben unverändert)",
+    },
 }
 
 
@@ -2206,9 +2291,16 @@ def _purger_orphelins(input_dir: Path, clips: dict, jours: int,
     orphelins étaient identiques, octet pour octet, au clip inscrit au même
     instant. Seul un nom au format de l'application, à sa place, plus ancien
     que la durée choisie d'après l'instant qu'il porte, et non modifié depuis
-    une heure, est effacé."""
+    une heure, est effacé.
+
+    Une entrée purgée ou exclue ne protège pas son fichier : un clip purgé
+    puis téléchargé de nouveau au même chemin revient sur disque, mais sa
+    marque de purge ne recule jamais (_ecrire_registre). La conservation
+    sautait alors l'entrée, déjà purgée, et cette fonction le fichier, de
+    chemin connu (0.30.6, issue #165)."""
     connus = {str(entry.get("path")) for entry in clips.values()
-              if isinstance(entry, dict) and entry.get("path")}
+              if isinstance(entry, dict) and entry.get("path")
+              and not entry.get("purged_at") and not entry.get("excluded")}
     limite_mtime = time.time() - ORPHELIN_AGE_MIN_S
     supprimes = 0
     for fichier in input_dir.glob("*/*/*.mp4"):
@@ -2239,20 +2331,8 @@ def _elaguer_derives(args, state_path: Path, aujourdhui: dt.date) -> int:
     input_dir = args.input.resolve()
     supprimes = 0
 
-    normalized_dir = args.normalized_output.resolve()
-    if normalized_dir.is_dir():
-        for entry in read_registry(state_path).values():
-            if not isinstance(entry, dict) or not entry.get("purged_at"):
-                continue
-            chemin = entry.get("path")
-            if not isinstance(chemin, str) or not chemin:
-                continue
-            segment = (normalized_dir / chemin).resolve()
-            if runtime.est_relatif_a(segment, normalized_dir) and segment.is_file():
-                segment.unlink(missing_ok=True)
-                supprimes += 1
-        _retirer_dossiers_vides(normalized_dir)
-
+    # Les bruts d'abord : un brut effacé ici libère son normalisé et sa
+    # vignette au même passage.
     if args.keep_clips_days and input_dir.is_dir():
         with runtime.verrou("registre", "conservation", stale_after=60, attente=10):
             orphelins = _purger_orphelins(
@@ -2260,6 +2340,25 @@ def _elaguer_derives(args, state_path: Path, aujourdhui: dt.date) -> int:
         if orphelins:
             _retirer_dossiers_vides(input_dir)
         supprimes += orphelins
+
+    # Un normalisé est une copie de travail de son brut, au même chemin
+    # relatif : sans brut, ni dans Blink_Clips ni dans Blink_Excluded, il ne
+    # peut plus servir. La règle couvre toutes les façons dont le brut a pu
+    # partir, au lieu de s'en remettre aux marques du registre, qui en
+    # laissaient (issue #165, 0.30.6). Dossier des bruts absent (disque
+    # démonté) : rien n'est effacé.
+    normalized_dir = args.normalized_output.resolve()
+    if normalized_dir.is_dir() and input_dir.is_dir():
+        exclus = args.excluded_output.resolve()
+        for segment in normalized_dir.rglob("*.mp4"):
+            if segment.name.endswith(".tmp.mp4"):
+                continue  # en cours d'encodage (normalize_clip)
+            relatif = segment.relative_to(normalized_dir)
+            if (input_dir / relatif).is_file() or (exclus / relatif).is_file():
+                continue
+            segment.unlink(missing_ok=True)
+            supprimes += 1
+        _retirer_dossiers_vides(normalized_dir)
 
     vignettes = input_dir.parent / ".blink_thumbs"
     for genre, racines in _racines_vignettes(args, input_dir).items():

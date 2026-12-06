@@ -67,9 +67,9 @@ and the main settings.
 - Continuous monitoring and alerts: camera offline, low battery, detection
   switched off, or nothing recorded for two days. Alerts to acknowledge,
   per-camera muting.
-- French and English throughout: web interface, notifications, and every
-  command's own console output. Detected from your browser, switchable from
-  the page.
+- French, English and German throughout: web interface, notifications, and
+  every command's own console output. Detected from your browser, switchable
+  from the page.
 - Standalone bundle for Windows, Linux and macOS, ffmpeg included.
 
 ## Screenshots
@@ -195,8 +195,9 @@ on real cameras; keep MSE with Firefox ESR 115. See the
 No arguments needed: with no valid session yet, a browser tab opens by itself on
 a sign-in page: your address, your password, then the code Blink sends. Only a
 session token is kept, never the password. On the very first run, the Settings
-panel then opens automatically. Check the videos folder and time zone in
-particular, then click “Apply”: no clip is downloaded before that confirmation.
+panel then opens automatically. Check the videos folder in particular (the time
+zone is preset to your browser's), then click “Apply”: no clip is downloaded
+before that confirmation.
 Monitoring, clip downloading and video assembly then start at their own pace,
 and clips appear as they come in. This first-run flow is not repeated when the
 videos folder is changed.

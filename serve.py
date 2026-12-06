@@ -126,6 +126,7 @@ LIBELLES = {
         "camera_id_duplique": "Identifiant de caméra dupliqué dans le compte Blink.",
         "camera_nom_ambigu": "Nom de caméra ambigu : {identite}. Utilisez son identifiant stable.",
         "camera_inconnue_id": "Caméra inconnue : {identite}",
+        "reprise_module_echec": "Reprise du module « {module} » sans caméra échouée ({type}) : nouvel essai dans une minute.",
         "systeme_nom_ambigu": "Nom de système ambigu : {identite}",
         "systeme_inconnu_id": "Système inconnu : {identite}",
         "sync_introuvable": "Sync Module introuvable (réseau {reseau}, module {module}).",
@@ -282,6 +283,7 @@ LIBELLES = {
         "camera_id_duplique": "Duplicate camera identifier in the Blink account.",
         "camera_nom_ambigu": "Ambiguous camera name: {identite}. Use its stable identifier.",
         "camera_inconnue_id": "Unknown camera: {identite}",
+        "reprise_module_echec": "Retrying module “{module}”, which has no camera, failed ({type}): trying again in a minute.",
         "systeme_nom_ambigu": "Ambiguous system name: {identite}",
         "systeme_inconnu_id": "Unknown system: {identite}",
         "sync_introuvable": "Sync Module not found (network {reseau}, module {module}).",
@@ -373,6 +375,147 @@ LIBELLES = {
         "doorbell_intervalle_invalide": "Event poll interval must be between 2 and 60 seconds.",
         "aucune_image_enregistrement": "No image received for recording",
     },
+    "de": {
+        "aide_desc": "Lokale Oberfläche, um Blink-Clips anzusehen, einige auszusortieren und zurückzuholen.",
+        "aide_hub": "Name des Blink-Sync-Moduls; alle Module, wenn nicht angegeben",
+        "aide_thumbs": "Cache der Vorschaubilder; entbehrlich, wird bei Bedarf neu erstellt",
+        "aide_trusted_host": "weitere Hostnamen, Adressen oder CIDR-Subnetze, durch Kommas getrennt, die neben Loopback als Host akzeptiert werden: für einen privaten Tunnel (Tailscale, WireGuard) oder ein vertrauenswürdiges LAN, das mit BLINK_BIND direkt an diese Instanz gebunden ist, ohne vorgeschalteten Reverse-Proxy. Auch auf der Seite einstellbar (Einstellungen)",
+        "aide_open_browser": "die Seite beim Start im Browser öffnen",
+        "vignette_erreur": "[Vorschaubild] {identity}: {type}: {erreur}",
+        "ecarter_lot_erreur": "Aussortieren (Stapel): {erreur}",
+        "erreur_generique": "Fehler: {erreur}",
+        "echec_ecoute_port": "Port {port} konnte nicht geöffnet werden: {erreur}",
+        "autre_instance_deja": "Wahrscheinlich läuft bereits ein anderes „blink2video serve“. Bitte beenden oder mit --port einen anderen Port wählen.",
+        "interface_disponible": "Oberfläche verfügbar unter {url}   (Strg+C zum Beenden)",
+        "attention_blink_bind": "Achtung: BLINK_BIND={bind} - die Oberfläche ist auch vom restlichen Netzwerk auf Port {port} erreichbar, ohne Authentifizierung. Nur in einem vertrauenswürdigen Netzwerk tun.",
+        "attention_trusted_host": "Achtung: vertrauenswürdiger Host auf {hote} gesetzt - die Oberfläche ist auch unter diesem Namen erreichbar, ohne Authentifizierung. Nur für einen privaten Tunnel (Tailscale, WireGuard) tun, der mit BLINK_BIND an diese Adresse gebunden ist.",
+        "interruption_arret": "\nWird beendet.",
+        "snapshot_commande_refusee": "Blink hat den Fotobefehl abgelehnt.",
+        "snapshot_non_confirme": "Blink hat das Foto nicht bestätigt.",
+        "snapshot_image_indisponible": "Die Kamera hat das Foto aufgenommen, aber Blink hat es noch nicht veröffentlicht. Bitte gleich noch einmal versuchen.",
+        "webhook_camera_manquante": "Parameter „camera“ fehlt.",
+        "webhook_jeton_invalide": "Webhook-Token ungültig oder fehlend.",
+        "webhook_camera_inconnue": "Unbekannte Kamera: {camera}.",
+        "webhook_systeme_inconnu": "Unbekanntes System: {systeme}.",
+        "webhook_nom_ambigu": "Mehrere Elemente tragen diesen Namen: {nom}. Bitte eines davon in der Blink-App umbenennen.",
+        "webhook_cible": "Bitte genau ein Ziel angeben: Kamera oder System.",
+        "webhook_armed_invalide": "Der Parameter armed muss true oder false sein.",
+        "webhook_camera_hors_ligne": "Kamera „{camera}“ ist offline: Scharfschalten nicht versucht.",
+        "module_occupe": "Das Modul ist bereits beschäftigt (Live-Ansicht oder Aktualisierung).",
+        "module_occupe_par": "Das Modul ist bereits beschäftigt: {quoi}{cible}, seit {depuis} s.",
+        "occupation_reveil": "Aufwecken",
+        "occupation_photo": "Schnappschuss",
+        "occupation_direct": "Live-Ansicht",
+        "occupation_actualisation": "Aktualisierung",
+        "occupation_suppression": "manuelles Löschen",
+        "video_identite_invalide": "Ungültige Videokennung.",
+        "video_chemin_inaccessible": "Videopfad nicht zugänglich.",
+        "video_hors_directs": "Video außerhalb des Ordners der Live-Aufnahmen.",
+        "selection_videos_invalide": "Ungültige Videoauswahl.",
+        "video_chemin_modifie": "Der Videopfad hat sich während der Auswahl geändert.",
+        "avcc_introuvable": "avcC im MP4-Initialisierungssegment nicht gefunden (Profil nicht lesbar).",
+        "flux_annule_avant_fin": "Stream abgebrochen, bevor sein Ende bestätigt war",
+        "erreur_inconnue": "unbekannter Fehler",
+        "exception_boucle": "nicht abgefangene Ausnahme in BLINK.loop, {detail}",
+        "armement_refuse": "Blink hat den Befehl zum Scharfschalten der Kamera abgelehnt.",
+        "armement_non_confirme": "Blink hat das Scharfschalten der Kamera nicht bestätigt.",
+        "session_occupee": "Die Blink-Sitzung ist beschäftigt.",
+        "session_absente_expiree": "Keine Blink-Sitzung, oder sie ist abgelaufen. Bitte über die Schaltfläche Aktualisieren erneut anmelden.",
+        "camera_id_duplique": "Doppelte Kamerakennung im Blink-Konto.",
+        "camera_nom_ambigu": "Mehrdeutiger Kameraname: {identite}. Bitte die feste Kennung verwenden.",
+        "camera_inconnue_id": "Unbekannte Kamera: {identite}",
+        "reprise_module_echec": "Neuer Anlauf für Modul „{module}“ ohne Kamera fehlgeschlagen ({type}): erneuter Versuch in einer Minute.",
+        "systeme_nom_ambigu": "Mehrdeutiger Systemname: {identite}",
+        "systeme_inconnu_id": "Unbekanntes System: {identite}",
+        "sync_introuvable": "Sync-Modul nicht gefunden (Netzwerk {reseau}, Modul {module}).",
+        "sync_ambigu": "Mehrdeutiges Sync-Modul (Netzwerk {reseau}, Modul {module}).",
+        "identifiants_refuses": "Zugangsdaten oder Code abgelehnt.",
+        "aucune_connexion": "Keine Anmeldung im Gange.",
+        "delai_depasse": "Zeitüberschreitung.",
+        "powershell_echec": "PowerShell fehlgeschlagen",
+        "hote_confiance_invalide": "Ungültiger vertrauenswürdiger Host: „{entree}“. Ein oder mehrere Hostnamen, IP-Adressen oder CIDR-Subnetze (192.168.1.0/24), durch Kommas getrennt.",
+        "sous_reseau_invalide": "Ungültiges Subnetz: „{entree}“. Erwartetes Format: 192.168.1.0/24.",
+        "reglage_cadences_invalides": "Intervalle müssen eine Anzahl Minuten von mindestens 1 sein, und der Port eine Zahl zwischen 1 und 65535.",
+        "reglage_police_invalide": "Die Schriftgröße muss eine Zahl zwischen 8 und 500 sein, oder leer für automatische Größe.",
+        "reglage_opacite_invalide": "Die Deckkraft des Banners muss eine Zahl zwischen 0.0 und 1.0 sein.",
+        "reglage_url_notif_invalide": "Ungültige Benachrichtigungs-URL: „{url}“. Eine vollständige http://- oder https://-Adresse, oder leer zum Abschalten.",
+        "reglage_entete_trop_long": "Der Kopfzeilentitel umfasst höchstens {titre} Zeichen, das Symbol {icone}.",
+        "reglage_arret_direct_invalide": "Das automatische Ende der Live-Ansicht muss eine Anzahl Sekunden zwischen 0 (aus) und {maximum} (die Obergrenze jeder Live-Ansicht) sein.",
+        "journal_acces_refuse": "\n--- {date} Zugriff verweigert ---\nGrund: {raison}\nEmpfangener Host: {host}\nEmpfangener Origin: {origin}\nClient-IP: {ip}\ntrusted_host gesetzt auf: {trusted}\n",
+        "arret_impossible": "Beenden konnte nicht gestartet werden: {erreur}",
+        "reveil_refuse": "Blink hat den Weckbefehl abgelehnt.",
+        "reveil_non_confirme": "Blink hat das Aufwachen der Kamera nicht bestätigt.",
+        "camera_aucune_image": "Die Kamera hat kein Bild gesendet.",
+        "camera_sans_reponse": "Die Kamera hat nicht geantwortet (Blink meldet „{detail}“). Außer Reichweite des Moduls, im Ruhezustand oder bereits mit einer anderen Sitzung beschäftigt.",
+        "echec_liberation_verrou": "die Festplattensperre konnte nicht freigegeben werden, {erreur}",
+        "echec_fermeture_blink": "Blink konnte nicht geschlossen werden, {erreur}",
+        "tentative_annulee": "Versuch abgebrochen.",
+        "aucune_adresse_flux": "Blink hat keine Streamadresse geliefert. Die Kamera ist nicht verfügbar oder das Modul beschäftigt.",
+        "relais_arrete_avant_image": "Das Blink-Relais endete vor dem ersten Bild.",
+        "webrtc_negocie": "WebRTC-Live-Ansicht ausgehandelt",
+        "echec_webrtc": "fehlgeschlagen (webrtc), {message}",
+        "aucune_adresse_flux_camera": "Blink hat für „{camera}“ keine Streamadresse geliefert. Die Kamera ist vermutlich außer Reichweite des Sync-Moduls, ausgeschaltet, oder ihre Batterie ist leer.",
+        "format_non_pris_en_charge": "Diese Kamera sendet in einem nicht unterstützten Format ({erreur}).",
+        "enregistrement_impossible": "Aufnahme fehlgeschlagen, {erreur}",
+        "reglages_initiaux_requis": "Bitte zuerst die Ersteinstellungen bestätigen.",
+        "actualisation_en_cours": "Eine Aktualisierung läuft bereits.",
+        "un_calcul": "Eine Berechnung",
+        "calcul_en_cours": "{quoi} läuft bereits. Bitte warten, bis der Balken fertig ist, dann erneut versuchen.",
+        "module_occupe_detail": "Modul beschäftigt: {erreur}.",
+        "etape_telechargement": "Download",
+        "etape_fusion": "Zusammenfügen",
+        "session_absente_login": "Keine Blink-Sitzung ({fichier}). Zum Anmelden „blink2video login“ in einem Terminal ausführen.",
+        "reconstruction_seule": "Nur die Videos werden neu erstellt.",
+        "aucun_traitement_fusion_off": "Nichts gestartet: das Zusammenfügen ist ausgeschaltet.",
+        "phase_silencieuse": "{phase}: beendet, seit mehr als {secondes} s stumm",
+        "phase_echec": "{phase}: fehlgeschlagen (Code {code})",
+        "reglages_deja_en_cours": "Die Einstellungen werden bereits geändert: {erreur}",
+        "reglages_echec": "Die Einstellungen konnten nicht gespeichert werden: {erreur}",
+        "camera_nom_manquant": "Kameraname fehlt.",
+        "camera_inconnue": "Unbekannte Kamera.",
+        "suppression_auto_echec": "Automatisches Löschen konnte nicht gespeichert werden: {erreur}",
+        "direct_inactif": "Diese Live-Sitzung ist nicht mehr aktiv.",
+        "fermeture_demandee": "Sitzung {session}, Schließen angefordert",
+        "aucune_version": "Keine neuere Version.",
+        "conclusion_maj_occupee": "Das vorherige Update wird noch abgeschlossen. Bitte erneut versuchen.",
+        "autostart_echec": "Der Autostart konnte nicht geändert werden.",
+        "session_rendue_de_force": "Sitzung zwangsweise freigegeben",
+        "dossier_stockage_inaccessible": "Speicherordner nicht zugänglich: {erreur}",
+        "fuseau_inconnu": "Unbekannte Zeitzone: „{fuseau}“.",
+        "protocole_inconnu": "Unbekanntes Live-Protokoll: „{protocole}“.",
+        "horloge_inconnue": "Unbekanntes Zeitformat: „{horloge}“ (24h oder 12h).",
+        "couleur_invalide": "Ungültige Farbe des Zeitstempels: „{couleur}“.",
+        "module_type": "Modul „{type}“",
+        "journal_armement": "{horodatage} {portee} „{nom}“ armed={armed} von {client}",
+        "offre_sdp_invalide": "Ungültiges SDP-Angebot oder ungültige Sitzungskennung.",
+        "format_direct_non_pris_en_charge": "Nicht unterstütztes Live-Format ({erreur}).",
+        "echec_fermeture_enregistrement": "die Aufnahme konnte nicht geschlossen werden, {erreur}",
+        "echec_ffmpeg": "ffmpeg {etape} fehlgeschlagen, {erreur}",
+        "echec_fermeture": "Schließen fehlgeschlagen, {erreur}",
+        "diagnostic_indisponible": "Fehlerdiagnose nicht verfügbar, {erreur}",
+        "echec_direct": "fehlgeschlagen, {erreur}",
+        "plage_dates_invalide": "Ungültiger Datumsbereich.",
+        "identifiants_requis": "E-Mail-Adresse und Passwort erforderlich.",
+        "code_requis": "Code erforderlich.",
+        "session_requise": "Sitzungskennung erforderlich.",
+        "conservation_invalide": "Aufbewahrungsfristen müssen eine Anzahl Tage zwischen 0 (für immer behalten) und {maximum} sein.",
+        "conservation_ordre": "Die Aufbewahrung für {niveau} darf nicht kürzer sein als für {source}, und nicht gesetzt werden, solange {source} für immer behalten werden (0): sie würden bei jedem Durchlauf daraus neu erstellt.",
+        "libelle_conservation_clips": "Rohclips",
+        "libelle_conservation_jour": "Tagesvideos",
+        "libelle_conservation_semaine": "Wochenvideos",
+        "libelle_conservation_mois": "Monatsvideos",
+        "audio_enabled_invalide": "camera_audio_enabled: Wahrheitswert erwartet",
+        "audio_track_invalide": "camera_audio_track: Kanal 0 oder 1 erwartet",
+        "doorbell_retry": "Erneuter Aufnahmeversuch ({tentative}/{total}) nach Fehler",
+        "video_incomplete": "Unvollständiges Video",
+        "aucune_video_recue": "Kein Video empfangen",
+        "alerte_enregistrement_echec": "Alarmaufnahme fehlgeschlagen: {erreur}",
+        "format_inconnu": "{champ}: unbekanntes Format",
+        "booleen_attendu": "{champ}: Wahrheitswert erwartet",
+        "doorbell_duree_invalide": "Die Türklingel-Aufnahmedauer muss zwischen 5 und 300 Sekunden liegen.",
+        "doorbell_intervalle_invalide": "Das Ereignis-Abfrageintervall muss zwischen 2 und 60 Sekunden liegen.",
+        "aucune_image_enregistrement": "Kein Bild für die Aufnahme empfangen",
+    },
 }
 
 
@@ -423,13 +566,13 @@ def _titre_section(cle: str, langue: str, **valeurs) -> str:
 
 
 _TITRES_CLOUD = {_titre_section("cloud_section_titre", langue)
-                 for langue in ("fr", "en")}
+                 for langue in runtime.LANGUES}
 
 
 def _hub_section_usb(titre: str):
     """Nom du hub d'un titre « stockage local » de blink_engine, dans l'une
     ou l'autre langue ; None si ce n'en est pas un."""
-    for langue in ("fr", "en"):
+    for langue in runtime.LANGUES:
         prefixe = _titre_section("stockage_local_titre", langue, nom="")
         if titre.startswith(prefixe):
             return titre[len(prefixe):].strip()
@@ -1707,6 +1850,9 @@ def collect(paths: dict, timezone: ZoneInfo, ffmpeg: str = "",
     return {
         "clips": clips,
         "cameras": sorted({clip["camera"] for clip in clips}),
+        # Format de l'heure des clips dans la page (issue #160) : « time »
+        # reste HH:MM:SS, qui sert au tri ci-dessus ; la page le met en forme.
+        "clock": runtime.lire_reglages()["clock"],
         "passages": runtime.passages(),
         "sources": provenances(entries),
         "detection_disponible": _stockage_detections_actif(paths, entries, reglages),
@@ -2219,11 +2365,50 @@ class BlinkSession:
     chez Amazon : on la garde donc ouverte, et on lui parle depuis les fils du
     serveur HTTP via `call`."""
 
+    # Intervalle minimal entre deux reprises d'un même module resté sans
+    # caméra (issue #172) : une par minute, pas une par requête.
+    REPRISE_MODULE_S = 60
+
     def __init__(self):
         self.lock = threading.Lock()
         self.loop = None
         self.session = None
         self.blink = None
+        self.reprises = {}
+
+    async def _reprendre_modules_vides(self, blink) -> None:
+        """Relance l'initialisation d'un module resté sans caméra (#172).
+
+        blinkpy ne remplit sync.cameras qu'une fois, dans SyncModule.start(),
+        et seulement si la description du module et son état réseau ont
+        répondu juste avant ; refresh() ne la reconstruit jamais. Un module
+        qui répond mal à cet instant (lenteur, caméras hors ligne qui lèvent
+        sync_module_error) reste vide jusqu'au redémarrage du serveur :
+        « Unknown camera » pour toutes ses caméras, alors que leurs clips se
+        téléchargent. On rejoue donc start(), le chemin d'initialisation de
+        blinkpy, au plus une fois par minute, pour un module dont camera_list
+        (la liste du compte, établie à la connexion indépendamment de start)
+        annonce des caméras alors que sync.cameras est vide. Un module qui a
+        ses caméras n'est jamais relancé : ses objets caméra servent peut-être
+        à un direct en cours ; un module réellement vide non plus."""
+        maintenant = time.monotonic()
+        repris = False
+        for nom, sync in list((getattr(blink, "sync", None) or {}).items()):
+            if getattr(sync, "cameras", None) or not getattr(sync, "camera_list", None):
+                continue
+            if maintenant - self.reprises.get(nom, float("-inf")) < self.REPRISE_MODULE_S:
+                continue
+            self.reprises[nom] = maintenant
+            try:
+                await sync.start()
+            except Exception as erreur:  # une reprise ratée attend la suivante
+                print(msg("reprise_module_echec", module=nom,
+                          type=type(erreur).__name__), flush=True)
+                continue
+            repris = repris or bool(getattr(sync, "cameras", None))
+        fusionner = getattr(blink, "merge_cameras", None)
+        if repris and callable(fusionner):
+            blink.cameras = fusionner()
 
     def _ensure_loop(self):
         if self.loop is None:
@@ -2262,6 +2447,7 @@ class BlinkSession:
                             raise
                     if self.blink is None:
                         raise RuntimeError(msg("session_absente_expiree"))
+                    await self._reprendre_modules_vides(self.blink)
                     return await coroutine_factory(self.blink)
                 finally:
                     finished.set()
@@ -5739,9 +5925,10 @@ __CSS__
     <button class="primary" id="refresh" data-i18n="btn.refresh">↻ Actualiser</button>
     <button id="reglagesButton" data-i18n="btn.reglages" data-i18n-title="btn.reglages.title" title="Réglages">⚙ Réglages…</button>
   </div>
-  <span class="langGroup" title="Langue / Language">
+  <span class="langGroup" title="Langue / Language / Sprache">
     <button class="btn-lang" data-lang-btn="fr">FR</button>
     <button class="btn-lang" data-lang-btn="en">EN</button>
+    <button class="btn-lang" data-lang-btn="de">DE</button>
   </span>
   <div id="work"><span id="phase"></span><progress id="bar"></progress></div>
   <p id="dossierAbsent" role="alert" hidden></p>
@@ -5766,9 +5953,10 @@ __CSS__
        boutons FR/EN de l'en-tête tant qu'elle est ouverte (showModal()).
        Doublon minimal ici, seul moyen de changer de langue avant de se
        connecter. -->
-  <span class="langGroup langGroupAuth" title="Langue / Language">
+  <span class="langGroup langGroupAuth" title="Langue / Language / Sprache">
     <button class="btn-lang" data-lang-btn="fr">FR</button>
     <button class="btn-lang" data-lang-btn="en">EN</button>
+    <button class="btn-lang" data-lang-btn="de">DE</button>
   </span>
   <h3 id="authTitle" data-i18n="auth.title">Connexion Blink</h3>
   <p id="authHint" data-i18n="auth.hint">Le mot de passe sert uniquement à ouvrir la session ; seuls
@@ -5879,28 +6067,13 @@ __CSS__
       <legend data-i18n="reglages.dateTime">Date et heure</legend>
       <div class="champCadence">
         <label for="timezone" data-i18n="reglages.timezone">Fuseau horaire</label>
-        <input type="text" id="timezone" list="fuseauxCourants" placeholder="UTC">
+        <select id="timezone"></select>
       </div>
+      <p id="fuseauNavigateur" class="sub tiny" hidden>
+        <span id="fuseauNavigateurTexte"></span>
+        <button type="button" id="fuseauNavigateurUtiliser" data-i18n="reglages.timezone.use">Utiliser ce fuseau</button>
+      </p>
       <p class="sub tiny" data-i18n="reglages.timezone.hint">Ce fuseau s'applique aux événements, vidéos, photos et regroupements.</p>
-      <datalist id="fuseauxCourants">
-        <option value="America/Phoenix">
-        <option value="Europe/Paris">
-        <option value="Europe/London">
-        <option value="Europe/Brussels">
-        <option value="Europe/Madrid">
-        <option value="Europe/Berlin">
-        <option value="America/Montreal">
-        <option value="America/New_York">
-        <option value="America/Chicago">
-        <option value="America/Denver">
-        <option value="America/Los_Angeles">
-        <option value="Africa/Casablanca">
-        <option value="Africa/Abidjan">
-        <option value="Indian/Reunion">
-        <option value="Asia/Tokyo">
-        <option value="Australia/Sydney">
-        <option value="UTC">
-      </datalist>
       <div class="champCadence">
         <label for="dateFormat" data-i18n="reglages.dateFormat">Format de date</label>
         <select id="dateFormat">
@@ -5972,18 +6145,6 @@ __CSS__
         <option value="cyan">
         <option value="orange">
       </datalist>
-      <label>
-        <input type="checkbox" id="cameraAudioEnabled">
-        <span data-i18n="reglages.cameraAudio">Inclure le son de la caméra dans le direct et les enregistrements</span>
-      </label>
-      <p class="sub tiny" data-i18n="reglages.cameraAudio.hint">Avec le son, les directs utilisent le mode compatible MSE et peuvent démarrer plus lentement. La lecture commence en sourdine ; écouter le son ne change pas l'enregistrement.</p>
-      <div class="champCadence">
-        <label for="cameraAudioTrack" data-i18n="reglages.cameraAudio.track">Canal audio</label>
-        <select id="cameraAudioTrack">
-          <option value="0" data-i18n="reglages.cameraAudio.primary">Principal</option>
-          <option value="1" data-i18n="reglages.cameraAudio.alternate">Alternatif (si le principal reste silencieux)</option>
-        </select>
-      </div>
       <div class="champCadence">
         <label for="liveProtocol" data-i18n="reglages.liveProtocol">Protocole du direct</label>
         <select id="liveProtocol">
@@ -5995,6 +6156,21 @@ __CSS__
            title="Arrête le direct tout seul après ce délai, jusqu'à 420 s, même en direct continu. Vide ou 0 : pas d'arrêt automatique ; Blink ferme de lui-même chaque direct au bout d'environ 6 minutes, et la case « Direct continu » d'une caméra le relance.">
         <label for="liveAutoStopSeconds" data-i18n="reglages.liveAutoStop">Arrêt auto du direct (s)</label>
         <input type="number" id="liveAutoStopSeconds" min="0" max="420" placeholder="0">
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend data-i18n="reglages.cameraAudio.title">Audio de la caméra</legend>
+      <label>
+        <input type="checkbox" id="cameraAudioEnabled">
+        <span data-i18n="reglages.cameraAudio">Inclure le son de la caméra dans le direct et les enregistrements</span>
+      </label>
+      <p class="sub tiny" data-i18n="reglages.cameraAudio.hint">Avec le son, les directs utilisent le mode compatible MSE et peuvent démarrer plus lentement. La lecture commence en sourdine ; écouter le son ne change pas l'enregistrement.</p>
+      <div class="champCadence">
+        <label for="cameraAudioTrack" data-i18n="reglages.cameraAudio.track">Canal audio</label>
+        <select id="cameraAudioTrack">
+          <option value="0" data-i18n="reglages.cameraAudio.primary">Principal</option>
+          <option value="1" data-i18n="reglages.cameraAudio.alternate">Alternatif (si le principal reste silencieux)</option>
+        </select>
       </div>
     </fieldset>
     <fieldset>

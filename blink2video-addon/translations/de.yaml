@@ -1,0 +1,18 @@
+configuration:
+  timezone:
+    name: Zeitzone (optional)
+    description: >-
+      Leer lassen, um beim ersten Start die Zeitzone von Home Assistant zu
+      übernehmen; danach wird sie in den Einstellungen des Dashboards gewählt.
+      Ausgefüllt, zum Beispiel Europe/Berlin, wendet das Add-on sie bei jedem
+      Start erneut an und hat Vorrang vor dem Dashboard.
+  trusted_hosts:
+    name: Vertrauenswürdige Hosts
+    description: >-
+      Durch Kommas getrennte Hostnamen, IP-Adressen oder Subnetze, die das
+      Dashboard öffnen dürfen, zum Beispiel homeassistant.local,192.168.1.0/24.
+      Die Liste muss die Adresse abdecken, die im Browser eingegeben wird (die
+      Prüfungen von Host und Origin lehnen alles andere ab). Das Add-on wendet
+      sie bei jedem Start erneut an.
+network:
+  8765/tcp: Dashboard-Port
