@@ -42,11 +42,13 @@ def msg(cle: str, **valeurs) -> str:
 from blinkpy import api
 
 
-RING_SOURCES = frozenset({"ring", "ding", "button", "button_press", "doorbell",
-                          "doorbell_button", "doorbell_press"})
+RING_SOURCES = frozenset({"ring", "ding", "button", "button_press", "button_pressed",
+                          "doorbell", "doorbell_button", "doorbell_press",
+                          "doorbell_ring"})
 MOTION_SOURCES = frozenset({"motion", "motion_detected", "pir", "cv_motion"})
 LIVE_SOURCES = frozenset({"liveview", "live_view", "live", "manual", "thumbnail"})
 EVENT_MAX_AGE_SECONDS = 120
+EVENT_V4_MAX_PAGES = 4
 
 
 def event_time(value) -> dt.datetime | None:
@@ -116,6 +118,45 @@ def normalize_event(entry, doorbells: list[dict], network_id: str = "",
             "timestamp": timestamp, "verified": True}
 
 
+async def request_event_media_v4(blink, since_ts: float,
+                                 max_pages: int = EVENT_V4_MAX_PAGES) -> list[dict] | None:
+    """Inventaire v4, seul à renvoyer encore les alertes récentes depuis le 23/11/2026.
+    (API v4 inventory, newest first, returning recent alerts since Nov 23, 2026.)
+
+    Retourne ``None`` si la v4 ne peut pas être interrogée ou ne fournit pas
+    de liste exploitable (ce qui déclenche le repli ``v2``/``v1``). Une liste
+    vide ``[]`` signifie une réponse v4 valide sans aucun événement.
+    """
+    base = getattr(getattr(blink, "urls", None), "base_url", None)
+    account = getattr(blink, "account_id", None)
+    if not base or account in (None, ""):
+        return None
+    base_url = f"{base}/api/v4/accounts/{account}/media"
+    collected: list[dict] = []
+    key = None
+    seen_keys = set()
+    for _ in range(max_pages):
+        url = base_url if key is None else f"{base_url}?pagination_key={key}"
+        response = await api.http_get(blink, url)
+        if not isinstance(response, dict) or not isinstance(response.get("media"), list):
+            return collected or None
+        entries = response["media"]
+        if not entries:
+            return collected
+        dicts = [m for m in entries if isinstance(m, dict)]
+        collected.extend(dicts)
+        instants = [event_time(m.get("created_at")) for m in dicts]
+        if dicts and all(instant is not None and instant.timestamp() < since_ts
+                         for instant in instants):
+            return collected
+        next_key = response.get("pagination_key")
+        if not next_key or next_key in seen_keys:
+            return collected
+        seen_keys.add(next_key)
+        key = next_key
+    return collected
+
+
 async def request_event_media(blink, time: float, page: int) -> dict:
     """La v2 inclut les alertes sans vidéo (type=event), même sans abonnement.
     (API v2 includes alerts without clips, type=event, even without subscription.)
@@ -163,26 +204,34 @@ async def poll(blink) -> list[dict]:
                     result[event["source_event_id"]] = event
         except Exception as error:
             errors.append(error)
-    # Certains comptes ne publient plus le vieux flux /events/network. Les
-    # événements/médias v2 sont un repli explicite : les alertes sans vidéo
-    # existent aussi, sans transformer une vidéo live en alerte.
-    # (Some accounts no longer publish the legacy /events/network stream.
-    # Media v2 events are an explicit fallback: non-video alerts exist there
-    # without mistaking manual live views for sensor alerts.)
+    # Certains comptes ne publient plus le vieux flux /events/network. L'inventaire
+    # média v4 (/api/v4/accounts/<id>/media) est interrogé en priorité depuis la
+    # coupure du 23/11/2026 sur /media/changed ; v2/v1 restent en repli explicite.
+    # (Some accounts no longer publish /events/network. Media v4 is queried first
+    # after the Nov 23, 2026 /media/changed cutoff; v2/v1 remain as fallback.)
     try:
-        for page in range(1, 5):
-            response = await request_event_media(
-                blink, time=now - EVENT_MAX_AGE_SECONDS, page=page)
-            entries = response.get("media") if isinstance(response, dict) else None
-            if not isinstance(entries, list):
-                raise RuntimeError(msg("media_indisponible"))  # Media event inventory unavailable
+        v4_entries = await request_event_media_v4(
+            blink, since_ts=now - EVENT_MAX_AGE_SECONDS)
+        if v4_entries is not None:
             successes += 1
-            for entry in entries:
+            for entry in v4_entries:
                 event = normalize_event(entry, doorbells, now=now)
                 if event:
                     result[event["source_event_id"]] = event
-            if not entries:
-                break
+        else:
+            for page in range(1, 5):
+                response = await request_event_media(
+                    blink, time=now - EVENT_MAX_AGE_SECONDS, page=page)
+                entries = response.get("media") if isinstance(response, dict) else None
+                if not isinstance(entries, list):
+                    raise RuntimeError(msg("media_indisponible"))  # Media event inventory unavailable
+                successes += 1
+                for entry in entries:
+                    event = normalize_event(entry, doorbells, now=now)
+                    if event:
+                        result[event["source_event_id"]] = event
+                if not entries:
+                    break
     except Exception as error:
         errors.append(error)
     if not successes:

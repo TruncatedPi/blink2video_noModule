@@ -46,8 +46,14 @@ class V2EventFeedTests(unittest.IsolatedAsyncioTestCase):
 
         async def get(blink, url):
             self.urls.append(url)
-            # The old API has no stored videos; the new API also supplies event-only entries.
-            if "/api/v1/" in url or parse_qs(urlparse(url).query)["page"] == ["2"]:
+            parsed = urlparse(url)
+            query = parse_qs(parsed.query)
+            if "/api/v4/" in parsed.path:
+                if "pagination_key" in query:
+                    return {"media": []}
+                return {"media": self.events, "pagination_key": None}
+            # The old API has no stored videos; v2 supplies event-only entries as fallback.
+            if "/api/v1/" in url or query.get("page") == ["2"]:
                 return {"media": []}
             return {"media": self.events, "event_purge_id": 500, "media_purge_id": 0}
 
@@ -91,15 +97,75 @@ class V2EventFeedTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(event["verified"])
             self.assertEqual(event["recording_status"], "pending")
             self.assertTrue(event["camera_key"].startswith("camera-"))
-        self.assertEqual([parse_qs(urlparse(url).query)["page"] for url in self.urls],
-                         [["1"], ["2"], ["1"], ["2"]])
-        self.assertTrue(all("/api/v2/" in url for url in self.urls))
+        self.assertEqual([urlparse(url).path for url in self.urls],
+                         ["/api/v4/accounts/42/media", "/api/v4/accounts/42/media"])
 
-    async def test_v2_vide_est_valide_et_ne_declenche_pas_repli_v1(self):
+    async def test_v4_vide_est_valide_et_ne_declenche_pas_repli_v2(self):
         self.events = []
         self.assertEqual(await blink_events.poll(self.blink), [])
         self.assertEqual(len(self.urls), 1)
-        self.assertIn("/api/v2/", self.urls[0])
+        self.assertEqual(urlparse(self.urls[0]).path, "/api/v4/accounts/42/media")
+
+    async def test_v4_suit_pagination_key_et_s_arrete_sur_page_ancienne_ou_cle_repetee(self):
+        old_entry = event_only("pir", seconds_ago=3600)
+        self.http_get.side_effect = [
+            {"media": [self.events[0]], "pagination_key": "k1"},
+            {"media": [self.events[1]], "pagination_key": "k2"},
+            {"media": [old_entry], "pagination_key": "k3"},
+            {"media": [event_only("pir", seconds_ago=5)], "pagination_key": "k4"},
+        ]
+        events = await blink_events.poll(self.blink)
+        self.assertEqual({e["type"] for e in events}, {"motion", "ring"})
+        self.assertEqual(len(self.http_get.await_args_list), 3)
+        self.assertTrue(self.http_get.await_args_list[1].args[1].endswith("?pagination_key=k1"))
+        self.assertTrue(self.http_get.await_args_list[2].args[1].endswith("?pagination_key=k2"))
+
+        # Repeated pagination_key guard stops pagination cleanly.
+        self.http_get.reset_mock()
+        self.http_get.side_effect = [
+            {"media": [self.events[0]], "pagination_key": "dup"},
+            {"media": [self.events[1]], "pagination_key": "dup"},
+            {"media": [event_only("pir", seconds_ago=5)], "pagination_key": "next"},
+        ]
+        events_dup = await blink_events.poll(self.blink)
+        self.assertEqual({e["type"] for e in events_dup}, {"motion", "ring"})
+        self.assertEqual(len(self.http_get.await_args_list), 2)
+
+    async def test_v4_indisponible_se_replie_sur_v2_puis_v1(self):
+        self.http_get.side_effect = [
+            None,  # v4 returns None
+            {"media": [self.events[0]], "event_purge_id": 500},  # v2 page 1
+            {"media": []},  # v2 page 2 stops loop
+        ]
+        events = await blink_events.poll(self.blink)
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["type"], "motion")
+        paths = [urlparse(call.args[1]).path for call in self.http_get.await_args_list]
+        self.assertEqual(paths, [
+            "/api/v4/accounts/42/media",
+            "/api/v2/accounts/42/media/changed",
+            "/api/v2/accounts/42/media/changed",
+        ])
+
+        # v4 error dict falls back to v2 unavailable -> v1 media.
+        self.http_get.reset_mock()
+        self.http_get.side_effect = [
+            {"message": "Not available"},  # v4 invalid
+            None,  # v2 unavailable
+            {"media": [dict(self.events[1], type="video", media="clip.mp4")]},  # v1 page 1
+            None,  # v2 page 2 unavailable
+            {"media": []},  # v1 page 2 empty
+        ]
+        events_v1 = await blink_events.poll(self.blink)
+        self.assertEqual(len(events_v1), 1)
+        self.assertEqual(events_v1[0]["type"], "ring")
+
+    async def test_v2_vide_est_valide_et_ne_declenche_pas_repli_v1(self):
+        self.http_get.side_effect = [None, {"media": []}]
+        self.assertEqual(await blink_events.poll(self.blink), [])
+        urls = [call.args[1] for call in self.http_get.await_args_list]
+        self.assertEqual([urlparse(url).path for url in urls],
+                         ["/api/v4/accounts/42/media", "/api/v2/accounts/42/media/changed"])
 
     async def test_compte_ancien_se_replie_sur_v1_si_v2_indisponible(self):
         self.http_get.side_effect = [None, {"media": [dict(self.events[0], type="video", media="clip.mp4")]}]
@@ -113,13 +179,15 @@ class V2EventFeedTests(unittest.IsolatedAsyncioTestCase):
                          [["2026-10-09T11:58:00Z"], ["2026-10-09T11:58:00Z"]])
 
     async def test_deux_inventaires_invalides_ne_sont_pas_un_flux_vide(self):
-        self.http_get.side_effect = [None, {"message": "Unavailable"}]
+        self.http_get.side_effect = [None, None, {"message": "Unavailable"}]
         with self.assertRaisesRegex(RuntimeError, "aucun inventaire"):
             await blink_events.poll(self.blink)
         self.assertTrue(self.jobs.empty())
 
     async def test_erreur_reseau_remonte(self):
         self.http_get.side_effect = OSError("Blink connection lost")
+        with self.assertRaisesRegex(OSError, "Blink connection lost"):
+            await blink_events.request_event_media_v4(self.blink, NOW.timestamp() - 120)
         with self.assertRaisesRegex(OSError, "Blink connection lost"):
             await blink_events.request_event_media(self.blink, NOW.timestamp() - 120, page=1)
 
