@@ -131,7 +131,7 @@ class DateTimeHttpTests(unittest.TestCase):
         self.assertIn('id="dateFormat"', page)
         self.assertIn('value="mmm_dd_yyyy"', page)
         self.assertIn('value="dd_mmm_yy"', page)
-        self.assertIn('value="America/Phoenix"', page)
+        self.assertIn('<select id="timezone"></select>', page)
         self.assertIn('data-default-view="events"', page)
 
     def test_http_validates_formats_and_preserves_omitted_preferences(self):

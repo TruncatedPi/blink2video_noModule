@@ -1852,7 +1852,7 @@ def collect(paths: dict, timezone: ZoneInfo, ffmpeg: str = "",
         "cameras": sorted({clip["camera"] for clip in clips}),
         # Format de l'heure des clips dans la page (issue #160) : « time »
         # reste HH:MM:SS, qui sert au tri ci-dessus ; la page le met en forme.
-        "clock": runtime.lire_reglages()["clock"],
+        "clock": reglages.get("clock", "24h"),
         "passages": runtime.passages(),
         "sources": provenances(entries),
         "detection_disponible": _stockage_detections_actif(paths, entries, reglages),
