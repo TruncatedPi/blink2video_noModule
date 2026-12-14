@@ -334,3 +334,148 @@
   .eventCard:hover {
     border-color: #5a8fee;
   }
+  .systemStatusBar {
+    display: flex;
+    align-items: center;
+    gap: 10px 16px;
+    flex-wrap: wrap;
+    padding: 8px 20px;
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+    font-size: 13px;
+  }
+  .sysGroup {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .sysName {
+    font-weight: 600;
+    color: var(--text);
+  }
+  .sysBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 12px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--dim);
+  }
+  .sysBadge.armed {
+    border-color: var(--in);
+    color: #a8e6c0;
+    background: #172e21;
+  }
+  .sysBadge.disarmed {
+    border-color: var(--out);
+    color: #ffb3ab;
+    background: #361b19;
+  }
+  .sysDot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .camPill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 6px 3px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+  }
+  .camPill.offline {
+    border-color: var(--out);
+    opacity: 0.85;
+  }
+  .camPillName {
+    font-weight: 500;
+    color: var(--text);
+  }
+  .camOfflineTag {
+    font-size: 11px;
+    font-weight: 700;
+    color: #ffb3ab;
+    background: #4a2320;
+    padding: 1px 6px;
+    border-radius: 4px;
+  }
+  .systemStatusBar .act {
+    margin-left: 0;
+    padding: 3px 8px;
+    font-size: 12px;
+  }
+  .sysRefreshBtn {
+    margin-left: auto !important;
+  }
+  #cameraSettingsDialog {
+    width: min(480px, 94vw);
+  }
+  .camSettingsGrid {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 14px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  .camSettingsGrid .k {
+    color: var(--dim);
+  }
+  .camSettingsGrid .v {
+    color: var(--text);
+    font-weight: 500;
+    word-break: break-word;
+  }
+  .camSettingsControls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .camSettingsControls .act {
+    margin-left: 0;
+  }
+  .camSettingsExtras {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .camSettingsRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .camSettingsRow label {
+    color: var(--text);
+    font-size: 13px;
+  }
+  .camSettingsRow select {
+    padding: 5px 10px;
+    font-size: 13px;
+  }
+  .camSettingsError {
+    color: #ffb3ab;
+    margin: 0 0 10px;
+    font-size: 13px;
+  }
+  #cameraSettingsNote {
+    margin: 8px 0 14px;
+  }
+  #cameraSettingsDialog .row-boutons {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+  }

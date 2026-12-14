@@ -458,6 +458,43 @@ const I18N = {
     "events.recording.cancelled": "Enregistrement annulé",
     "events.pollError": "Lecture des événements indisponible",
     "reglages.doorbellPollSeconds": "Intervalle de lecture des événements (secondes)",
+    "armBar.arm": "Armer",
+    "armBar.disarm": "Désarmer",
+    "armBar.armed": "Armé",
+    "armBar.disarmed": "Désarmé",
+    "armBar.motionOn": "Détection : ON",
+    "armBar.motionOff": "Détection : OFF",
+    "armBar.refresh": "Actualiser l'état",
+    "armBar.loading": "Chargement de l'état Blink…",
+    "camSettings.btn": "⚙ Réglages",
+    "camSettings.btn.title": "État et réglages de la caméra",
+    "camSettings.title": "Réglages de la caméra",
+    "camSettings.loading": "Lecture des réglages…",
+    "camSettings.refresh": "↻ Actualiser",
+    "camSettings.status": "État",
+    "camSettings.online": "En ligne",
+    "camSettings.system": "Système",
+    "camSettings.motion": "Détection de mouvement",
+    "camSettings.battery": "Batterie",
+    "camSettings.temperature": "Température",
+    "camSettings.wifi": "Wi-Fi",
+    "camSettings.lfr": "Liaison module",
+    "camSettings.model": "Modèle",
+    "camSettings.firmware": "Micrologiciel",
+    "camSettings.serial": "N° de série",
+    "camSettings.measured": "Dernier relevé",
+    "camSettings.turnMotionOn": "Activer la détection",
+    "camSettings.turnMotionOff": "Couper la détection",
+    "camSettings.nightVision": "Vision nocturne (IR)",
+    "camSettings.nv.off": "Désactivée",
+    "camSettings.nv.on": "Activée",
+    "camSettings.nv.auto": "Auto",
+    "camSettings.floodlight": "Projecteur filaire",
+    "camSettings.floodlightOn": "Allumer le projecteur",
+    "camSettings.floodlightOff": "Éteindre le projecteur",
+    "camSettings.apply": "Appliquer",
+    "camSettings.saved": "Enregistré ✓",
+    "camSettings.unsupportedNote": "La sensibilité de mouvement, le délai entre déclenchements, la durée des clips, les zones d'activité et le carillon ne sont pas exposés par l'API Blink / blinkpy (notamment sur la sonnette) et restent à régler dans l'application officielle Blink.",
   },
   en: {
     "view.live": "Live Views", "view.direct": "Live Recordings",
@@ -737,6 +774,43 @@ const I18N = {
     "events.recording.cancelled": "Recording cancelled",
     "events.pollError": "Event polling unavailable",
     "reglages.doorbellPollSeconds": "Event polling interval (seconds)",
+    "armBar.arm": "Arm",
+    "armBar.disarm": "Disarm",
+    "armBar.armed": "Armed",
+    "armBar.disarmed": "Disarmed",
+    "armBar.motionOn": "Motion: ON",
+    "armBar.motionOff": "Motion: OFF",
+    "armBar.refresh": "Refresh status",
+    "armBar.loading": "Loading Blink status…",
+    "camSettings.btn": "⚙ Settings",
+    "camSettings.btn.title": "Camera status and settings",
+    "camSettings.title": "Camera settings",
+    "camSettings.loading": "Loading camera settings…",
+    "camSettings.refresh": "↻ Refresh",
+    "camSettings.status": "Status",
+    "camSettings.online": "Online",
+    "camSettings.system": "System",
+    "camSettings.motion": "Motion detection",
+    "camSettings.battery": "Battery",
+    "camSettings.temperature": "Temperature",
+    "camSettings.wifi": "Wi-Fi",
+    "camSettings.lfr": "Sync link",
+    "camSettings.model": "Model",
+    "camSettings.firmware": "Firmware",
+    "camSettings.serial": "Serial",
+    "camSettings.measured": "Last reading",
+    "camSettings.turnMotionOn": "Turn detection on",
+    "camSettings.turnMotionOff": "Turn detection off",
+    "camSettings.nightVision": "Night vision (IR)",
+    "camSettings.nv.off": "Off",
+    "camSettings.nv.on": "On",
+    "camSettings.nv.auto": "Auto",
+    "camSettings.floodlight": "Wired floodlight",
+    "camSettings.floodlightOn": "Turn floodlight on",
+    "camSettings.floodlightOff": "Turn floodlight off",
+    "camSettings.apply": "Apply",
+    "camSettings.saved": "Saved ✓",
+    "camSettings.unsupportedNote": "Motion sensitivity, retrigger time, clip length, activity zones, and chime settings are not exposed by the Blink API / blinkpy (especially on Blink Video Doorbells) and must be changed in the official Blink app.",
   },
   // Allemand (issue #176) : une clé absente se rend en anglais, voir t().
   de: {
@@ -1081,6 +1155,43 @@ const I18N = {
     "events.recording.failed": "Aufnahme fehlgeschlagen",
     "events.recording.cancelled": "Aufnahme abgebrochen",
     "events.pollError": "Ereignisabfrage nicht verfügbar",
+    "armBar.arm": "Scharfschalten",
+    "armBar.disarm": "Unscharf schalten",
+    "armBar.armed": "Scharf",
+    "armBar.disarmed": "Unscharf",
+    "armBar.motionOn": "Erkennung: AN",
+    "armBar.motionOff": "Erkennung: AUS",
+    "armBar.refresh": "Status aktualisieren",
+    "armBar.loading": "Blink-Status wird geladen…",
+    "camSettings.btn": "⚙ Einstellungen",
+    "camSettings.btn.title": "Kamerastatus und Einstellungen",
+    "camSettings.title": "Kameraeinstellungen",
+    "camSettings.loading": "Kameraeinstellungen werden geladen…",
+    "camSettings.refresh": "↻ Aktualisieren",
+    "camSettings.status": "Status",
+    "camSettings.online": "Online",
+    "camSettings.system": "System",
+    "camSettings.motion": "Bewegungserkennung",
+    "camSettings.battery": "Batterie",
+    "camSettings.temperature": "Temperatur",
+    "camSettings.wifi": "WLAN",
+    "camSettings.lfr": "Modulverbindung",
+    "camSettings.model": "Modell",
+    "camSettings.firmware": "Firmware",
+    "camSettings.serial": "Seriennummer",
+    "camSettings.measured": "Letzte Messung",
+    "camSettings.turnMotionOn": "Erkennung einschalten",
+    "camSettings.turnMotionOff": "Erkennung ausschalten",
+    "camSettings.nightVision": "Nachtsicht (IR)",
+    "camSettings.nv.off": "Aus",
+    "camSettings.nv.on": "An",
+    "camSettings.nv.auto": "Auto",
+    "camSettings.floodlight": "Kabelgebundenes Flutlicht",
+    "camSettings.floodlightOn": "Flutlicht einschalten",
+    "camSettings.floodlightOff": "Flutlicht ausschalten",
+    "camSettings.apply": "Anwenden",
+    "camSettings.saved": "Gespeichert ✓",
+    "camSettings.unsupportedNote": "Bewegungsempfindlichkeit, Auslöseverzögerung, Cliplänge, Aktivitätszonen und Klingeleinstellungen werden von der Blink-API / blinkpy (insbesondere bei Türklingeln) nicht bereitgestellt und müssen in der offiziellen Blink-App geändert werden.",
   },
 };
 let _lang = "fr";
@@ -1135,7 +1246,9 @@ function setLang(code, persist) {
     fill($("camera"), camerasConnues(), t("filter.allcameras"));
   }
   if (typeof render === "function" && data.clips) render();
+  if (typeof renderSystemStatusBar === "function" && system) renderSystemStatusBar();
   if (typeof renderLive === "function" && system) renderLive();
+  if (typeof actualiserDialogueCameraOuvert === "function") actualiserDialogueCameraOuvert();
   // Un direct actif gèle la grille (voir renderLive()) : le bouton plein
   // écran déjà posé survit donc au changement de langue sans se refaire,
   // et doit être retraduit ici plutôt que de rester dans l'ancienne langue.
@@ -1419,7 +1532,10 @@ let system = null;
 let rafraichirVignettes = true;
 
 async function loadSystem(force) {
-  if (system && !force) return renderLive();
+  if (system && !force) {
+    if (typeof renderSystemStatusBar === "function") renderSystemStatusBar();
+    return renderLive();
+  }
   // La vue peut avoir changé entre le déclenchement de cet appel et sa
   // résolution (bascule rapide vers Clips, ou déclenchement précoce au
   // chargement avant que la vue par défaut ne soit posée) : ne toucher au
@@ -1435,6 +1551,7 @@ async function loadSystem(force) {
   } catch (error) {
     system = { error: String(error) };
   }
+  if (typeof renderSystemStatusBar === "function") renderSystemStatusBar();
   if ($("view").value === "live") renderLive();
   // Ronde en cours à la fermeture de la page : elle reprend une fois les
   // caméras connues, pas avant (sans elles, elle attendrait 30 s sur
@@ -1742,6 +1859,7 @@ function nomsDirectsActifs() {
 }
 
 function renderLive() {
+  if (typeof renderSystemStatusBar === "function") renderSystemStatusBar();
   // Reconstruire la grille remplace tout son HTML, direct en cours compris :
   // la balise <video> et son AbortController survivraient, orphelins, sous
   // un DOM tout neuf qui ne les référence plus (vu en vrai : un clip qui
@@ -1863,6 +1981,8 @@ function cameraCard(c, systemArmed) {
               data-action="wake" data-name="${h(c.key)}">${h(t("camera.wake"))}</button>
       <button class="act grouped" title="${h(t("camera.snapshot.title"))}"
               data-action="snapshot" data-name="${h(c.key)}">${h(t("camera.snapshot"))}</button>
+      <button class="act grouped" title="${h(t("camSettings.btn.title"))}"
+              data-action="camera-settings" data-name="${h(c.key)}">${h(t("camSettings.btn"))}</button>
       <label class="act grouped continu"
              title="${h(t(c.battery ? "camera.continuous.title.battery" : "camera.continuous.title"))}">
         <input type="checkbox" data-action="continu" data-name="${h(c.key)}"${directContinu(c.key) ? " checked" : ""}>
@@ -3277,16 +3397,206 @@ async function toggleRecord(name, bouton) {
   }
 }
 
-async function setArmed(scope, name, armed) {
+async function setArmed(scope, name, armed, bouton = null) {
+  const prevCount = $("count").textContent;
   $("count").textContent = t("command.sending");
-  const answer = await fetch("/api/arm", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ scope, name, armed }),
-  });
-  const result = await lireJSON(answer);
-  if (result.error) { alert(result.error); return loadSystem(true); }
-  system = result;
-  renderLive();
+  if (bouton) bouton.disabled = true;
+  try {
+    const answer = await fetch("/api/arm", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ scope, name, armed }),
+    });
+    const result = await lireJSON(answer);
+    if (result.error) { alert(result.error); return loadSystem(true); }
+    system = result;
+    if (typeof renderSystemStatusBar === "function") renderSystemStatusBar();
+    if ($("view").value === "live") {
+      renderLive();
+    } else {
+      $("count").textContent = prevCount;
+    }
+    if (typeof actualiserDialogueCameraOuvert === "function") actualiserDialogueCameraOuvert();
+  } finally {
+    if (bouton && bouton.isConnected) bouton.disabled = false;
+  }
+}
+
+function renderSystemStatusBar() {
+  const bar = $("systemStatusBar");
+  if (!bar) return;
+  if (!system || system.error || !Array.isArray(system.systems) || !system.systems.length) {
+    bar.hidden = true;
+    bar.innerHTML = "";
+    return;
+  }
+  bar.hidden = false;
+  const hiddenFn = typeof estMasquee === "function" ? estMasquee : () => false;
+  const sortFn = typeof comparerCamerasDirect === "function"
+    ? comparerCamerasDirect
+    : (a, b) => String(a.name || "").localeCompare(String(b.name || ""));
+  const groups = system.systems.map((s) => {
+    const badgeClass = s.armed ? "armed" : "disarmed";
+    const statusText = t(s.armed ? "armBar.armed" : "armBar.disarmed");
+    const toggleClass = s.armed ? "out" : "in";
+    const toggleText = t(s.armed ? "armBar.disarm" : "armBar.arm");
+    const cams = (s.cameras || [])
+      .filter((c) => !hiddenFn(c.name))
+      .sort(sortFn)
+      .map((c) => {
+        const motionClass = c.armed ? "in" : "out";
+        const motionText = t(c.armed ? "armBar.motionOn" : "armBar.motionOff");
+        const motionTitle = c.armed && !s.armed ? t("camera.noeffect") : "";
+        const offlineBadge = c.offline
+          ? `<span class="camOfflineTag">${h(t("camera.offline"))}</span>`
+          : "";
+        return `<span class="camPill${c.offline ? " offline" : ""}">
+          <span class="camPillName">${h(c.name)}</span>${offlineBadge}
+          <button type="button" class="act ${motionClass}"
+                  data-action="arm" data-scope="camera" data-name="${h(c.key)}"
+                  data-armed="${!c.armed}" title="${h(motionTitle)}">${h(motionText)}</button>
+          <button type="button" class="act" data-action="camera-settings"
+                  data-name="${h(c.key)}" title="${h(t("camSettings.btn.title"))}">⚙</button>
+        </span>`;
+      }).join("");
+    return `<div class="sysGroup">
+      <span class="sysName">${h(s.name)}</span>
+      <span class="sysBadge ${badgeClass}"><span class="sysDot"></span>${h(statusText)}</span>
+      <button type="button" class="act ${toggleClass}"
+              data-action="arm" data-scope="system" data-name="${h(s.key)}"
+              data-armed="${!s.armed}">${h(toggleText)}</button>
+      ${cams}
+    </div>`;
+  }).join("");
+  bar.innerHTML = `${groups}
+    <button type="button" class="act sysRefreshBtn" data-action="refresh-system"
+            title="${h(t("armBar.refresh"))}">↻ ${h(t("armBar.refresh"))}</button>`;
+}
+
+let _cameraSettingsState = null;
+
+function actualiserDialogueCameraOuvert() {
+  const dlg = $("cameraSettingsDialog");
+  if (!dlg || !dlg.open || !_cameraSettingsState) return;
+  if (_cameraSettingsState.payload) {
+    const camKey = _cameraSettingsState.key;
+    const foundSys = (system?.systems || []).find((s) => (s.cameras || []).some((c) => c.key === camKey));
+    const foundCam = foundSys ? (foundSys.cameras || []).find((c) => c.key === camKey) : null;
+    if (foundSys && foundCam) {
+      _cameraSettingsState.payload.system = { name: foundSys.name, key: foundSys.key, armed: Boolean(foundSys.armed) };
+      _cameraSettingsState.payload.camera = foundCam;
+    }
+    renderCameraSettingsModal(_cameraSettingsState.payload);
+  }
+}
+
+function renderCameraSettingsModal(payload) {
+  const sys = payload.system || {};
+  const cam = payload.camera || {};
+  const cfg = payload.config || {};
+  const errEl = $("cameraSettingsError");
+  if (errEl) { errEl.hidden = true; errEl.textContent = ""; }
+
+  const titleParts = [cam.name || _cameraSettingsState?.key || "", cam.model || cfg.product_type || ""].filter(Boolean);
+  $("cameraSettingsSubtitle").textContent = titleParts.join(" · ");
+
+  const onlineText = cam.offline ? t("camera.offline") : t("camSettings.online");
+  const systemStateText = sys.armed ? t("system.armed") : t("system.disarmed");
+  const motionText = cam.armed
+    ? (sys.armed ? t("camera.detection.on") : `${t("camera.detection.on")} (${t("camera.noeffect")})`)
+    : t("camera.detection.off");
+  const tempText = (typeof cam.temperature === "number") ? texteTemperature(cam) : null;
+  const measuredText = cam.measured_at ? (dateReleve(cam) || cam.measured_at) : null;
+  const rows = [
+    [t("camSettings.status"), onlineText],
+    [t("camSettings.system"), sys.name ? `${sys.name}: ${systemStateText}` : systemStateText],
+    [t("camSettings.motion"), motionText],
+    cam.battery ? [t("camSettings.battery"), `${cam.battery}${cam.battery_signal != null ? ` (${cam.battery_signal})` : ""}`] : null,
+    tempText ? [t("camSettings.temperature"), tempText] : null,
+    cam.wifi != null ? [t("camSettings.wifi"), `${cam.wifi} dBm`] : null,
+    cam.lfr != null ? [t("camSettings.lfr"), String(cam.lfr)] : null,
+    cam.model ? [t("camSettings.model"), cam.model] : (cfg.product_type ? [t("camSettings.model"), cfg.product_type] : null),
+    cam.firmware ? [t("camSettings.firmware"), cam.firmware] : null,
+    cam.serial ? [t("camSettings.serial"), cam.serial] : null,
+    measuredText ? [t("camSettings.measured"), measuredText] : null,
+  ].filter(Boolean);
+
+  $("cameraSettingsStatus").innerHTML = rows
+    .map(([k, v]) => `<div class="k">${h(k)}</div><div class="v">${h(v)}</div>`)
+    .join("");
+
+  const camKey = cam.key || _cameraSettingsState?.key || "";
+  const controls = [];
+  if (sys.key) {
+    controls.push(`<button type="button" class="act ${sys.armed ? "out" : "in"}"
+      data-modal-action="arm" data-scope="system" data-name="${h(sys.key)}" data-armed="${!sys.armed}">
+      ${h(sys.armed ? t("armBar.disarm") : t("armBar.arm"))} (${h(sys.name || "")})
+    </button>`);
+  }
+  controls.push(`<button type="button" class="act ${cam.armed ? "out" : "in"}"
+    data-modal-action="arm" data-scope="camera" data-name="${h(camKey)}" data-armed="${!cam.armed}">
+    ${h(cam.armed ? t("camSettings.turnMotionOff") : t("camSettings.turnMotionOn"))}
+  </button>`);
+  controls.push(`<button type="button" class="act" data-modal-action="wake" data-name="${h(camKey)}">${h(t("camera.wake"))}</button>`);
+  controls.push(`<button type="button" class="act" data-modal-action="snapshot" data-name="${h(camKey)}">${h(t("camera.snapshot"))}</button>`);
+  $("cameraSettingsControls").innerHTML = controls.join("");
+
+  const extras = [];
+  if (cfg.supports_night_vision) {
+    const currentNv = ["off", "on", "auto"].includes(cfg.night_vision) ? cfg.night_vision : "auto";
+    extras.push(`<div class="camSettingsRow">
+      <label for="camNightVisionSelect">${h(t("camSettings.nightVision"))}</label>
+      <select id="camNightVisionSelect">
+        <option value="off"${currentNv === "off" ? " selected" : ""}>${h(t("camSettings.nv.off"))}</option>
+        <option value="on"${currentNv === "on" ? " selected" : ""}>${h(t("camSettings.nv.on"))}</option>
+        <option value="auto"${currentNv === "auto" ? " selected" : ""}>${h(t("camSettings.nv.auto"))}</option>
+      </select>
+      <button type="button" class="act primary" data-modal-action="set-nv" data-name="${h(camKey)}">${h(t("camSettings.apply"))}</button>
+    </div>`);
+    if (cfg.night_vision_error) {
+      extras.push(`<p class="sub tiny">${h(cfg.night_vision_error)}</p>`);
+    }
+  }
+  if (cfg.supports_floodlight) {
+    const flOn = Boolean(cfg.floodlight_enabled);
+    extras.push(`<div class="camSettingsRow">
+      <span>${h(t("camSettings.floodlight"))}:</span>
+      <button type="button" class="act ${flOn ? "out" : "in"}"
+        data-modal-action="set-floodlight" data-name="${h(camKey)}" data-floodlight="${!flOn}">
+        ${h(flOn ? t("camSettings.floodlightOff") : t("camSettings.floodlightOn"))}
+      </button>
+    </div>`);
+  }
+  $("cameraSettingsExtras").innerHTML = extras.join("");
+}
+
+async function ouvrirReglagesCamera(cameraKey) {
+  const dlg = $("cameraSettingsDialog");
+  if (!dlg) return;
+  _cameraSettingsState = { key: cameraKey, payload: null };
+  $("cameraSettingsSubtitle").textContent = t("camSettings.loading");
+  $("cameraSettingsStatus").innerHTML = "";
+  $("cameraSettingsControls").innerHTML = "";
+  $("cameraSettingsExtras").innerHTML = "";
+  const errEl = $("cameraSettingsError");
+  if (errEl) { errEl.hidden = true; errEl.textContent = ""; }
+  if (!dlg.open) dlg.showModal();
+  try {
+    const resp = await fetch(`/api/camera-config?name=${encodeURIComponent(cameraKey)}`, { cache: "no-store" });
+    const dataCfg = await lireJSON(resp);
+    if (!resp.ok || dataCfg.error) {
+      if (errEl) { errEl.textContent = dataCfg.error || `HTTP ${resp.status}`; errEl.hidden = false; }
+      return;
+    }
+    _cameraSettingsState = { key: cameraKey, payload: dataCfg };
+    if (Array.isArray(dataCfg.systems)) {
+      system = Object.assign({}, system || {}, { systems: dataCfg.systems });
+      renderSystemStatusBar();
+      if ($("view").value === "live") renderLive();
+    }
+    renderCameraSettingsModal(dataCfg);
+  } catch (err) {
+    if (errEl) { errEl.textContent = String(err); errEl.hidden = false; }
+  }
 }
 
 // Contrairement a setArmed(), peut prendre jusqu'a 2 minutes (voir
@@ -3307,7 +3617,8 @@ async function reveillerCamera(name, bouton) {
     const result = await lireJSON(answer);
     if (result.error) { alert(result.error); return loadSystem(true); }
     system = result;
-    renderLive();
+    if (typeof renderSystemStatusBar === "function") renderSystemStatusBar();
+    if ($("view").value === "live") renderLive();
   } finally {
     bouton.disabled = false;
     bouton.textContent = libelle;
@@ -5024,6 +5335,9 @@ $("list").addEventListener("click", (event) => {
     case "snapshot":
       prendreSnapshot(name, cible);
       break;
+    case "camera-settings":
+      ouvrirReglagesCamera(name);
+      break;
     case "watch-live":
       watchLive(name);
       break;
@@ -5065,6 +5379,73 @@ $("list").addEventListener("change", (event) => {
     stagerPage(cible.dataset.action, cible.checked);
   }
 });
+$("systemStatusBar")?.addEventListener("click", (event) => {
+  const cible = event.target.closest("[data-action]");
+  if (!cible) return;
+  const action = cible.dataset.action;
+  const name = cible.dataset.name || "";
+  if (action === "arm") {
+    setArmed(cible.dataset.scope, name, cible.dataset.armed === "true", cible);
+  } else if (action === "camera-settings") {
+    ouvrirReglagesCamera(name);
+  } else if (action === "refresh-system") {
+    cible.disabled = true;
+    loadSystem(true).finally(() => { if (cible.isConnected) cible.disabled = false; });
+  }
+});
+
+$("cameraSettingsClose")?.addEventListener("click", () => {
+  $("cameraSettingsDialog")?.close();
+});
+$("cameraSettingsRefresh")?.addEventListener("click", () => {
+  if (_cameraSettingsState?.key) ouvrirReglagesCamera(_cameraSettingsState.key);
+});
+$("cameraSettingsDialog")?.addEventListener("click", async (event) => {
+  const btn = event.target.closest("[data-modal-action]");
+  if (!btn) return;
+  const action = btn.dataset.modalAction;
+  const name = btn.dataset.name || "";
+  const errEl = $("cameraSettingsError");
+  if (errEl) { errEl.hidden = true; errEl.textContent = ""; }
+  if (action === "arm") {
+    await setArmed(btn.dataset.scope, name, btn.dataset.armed === "true", btn);
+  } else if (action === "wake") {
+    await reveillerCamera(name, btn);
+    actualiserDialogueCameraOuvert();
+  } else if (action === "snapshot") {
+    await prendreSnapshot(name, btn);
+  } else if (action === "set-nv" || action === "set-floodlight") {
+    btn.disabled = true;
+    try {
+      const body = { name };
+      if (action === "set-nv") {
+        body.night_vision = $("camNightVisionSelect")?.value || "auto";
+      } else {
+        body.floodlight = btn.dataset.floodlight === "true";
+      }
+      const resp = await fetch("/api/camera-config", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const result = await lireJSON(resp);
+      if (!resp.ok || result.error) {
+        if (errEl) { errEl.textContent = result.error || `HTTP ${resp.status}`; errEl.hidden = false; }
+        return;
+      }
+      _cameraSettingsState = { key: name, payload: result };
+      if (Array.isArray(result.systems)) {
+        system = Object.assign({}, system || {}, { systems: result.systems });
+        renderSystemStatusBar();
+        if ($("view").value === "live") renderLive();
+      }
+      renderCameraSettingsModal(result);
+    } catch (err) {
+      if (errEl) { errEl.textContent = String(err); errEl.hidden = false; }
+    } finally {
+      if (btn.isConnected) btn.disabled = false;
+    }
+  }
+});
 $("applyButton").onclick = appliquerSelection;
 document.querySelectorAll("[data-lang-btn]").forEach((button) => {
   button.onclick = () => setLang(button.dataset.langBtn, true);
@@ -5100,22 +5481,28 @@ load();
 (async function lancerParcoursInitial() {
   const parametres = new URLSearchParams(location.search);
   let continuer = true;
+  let etat = null;
   if (parametres.get("login") === "1") continuer = await authenticate();
+  if (continuer) {
+    try {
+      etat = await lireJSON(await fetch("/api/status", { cache: "no-store" }));
+    } catch (erreur) { /* statut illisible */ }
+  }
   if (continuer && parametres.get("setup") === "1") {
     // Une page rechargée avec ?setup=1 après la validation (jeton périmé au
     // remplacement du serveur, voir lireJSON()) ne rouvre le dialogue
     // obligatoire, sans Fermer ni Échap, que si le serveur l'exige encore
     // (audit du 26/09/2026, B04). Dans le doute, il reste obligatoire.
     let exige = true;
-    try {
-      const etat = await lireJSON(await fetch("/api/status", { cache: "no-store" }));
-      exige = etat.initial_setup !== false;
-    } catch (erreur) { /* statut illisible : garder le dialogue obligatoire */ }
+    if (etat) exige = etat.initial_setup !== false;
     if (exige) {
       await ouvrirReglages(true);
     } else {
       history.replaceState(null, "", location.pathname);
     }
+  }
+  if (continuer && etat?.authenticated && (typeof system === "undefined" || !system) && typeof loadSystem === "function") {
+    loadSystem(false);
   }
 })();
 

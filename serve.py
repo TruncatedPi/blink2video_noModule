@@ -217,6 +217,12 @@ LIBELLES = {
         "doorbell_duree_invalide": "La durée d'enregistrement de sonnette doit être entre 5 et 300 secondes.",
         "doorbell_intervalle_invalide": "L'intervalle de lecture des événements doit être entre 2 et 60 secondes.",
         "aucune_image_enregistrement": "Aucune image reçue pour l'enregistrement",
+        "camera_config_champ_requis": "Identifiant de caméra requis.",
+        "camera_config_param_requis": "Aucun réglage valide fourni (night_vision ou floodlight).",
+        "camera_config_night_vision_invalide": "La vision nocturne doit valoir off, on ou auto.",
+        "camera_config_floodlight_invalide": "Le projecteur doit valoir true ou false.",
+        "camera_config_non_supporte": "Ce réglage n'est pas pris en charge pour ce modèle par l'API Blink.",
+        "camera_config_echec": "Blink a refusé ou n'a pas confirmé le changement de réglage.",
     },
     "en": {
         "aide_desc": "Local interface to watch Blink clips, discard some and bring them back.",
@@ -374,6 +380,12 @@ LIBELLES = {
         "doorbell_duree_invalide": "Doorbell recording duration must be between 5 and 300 seconds.",
         "doorbell_intervalle_invalide": "Event poll interval must be between 2 and 60 seconds.",
         "aucune_image_enregistrement": "No image received for recording",
+        "camera_config_champ_requis": "Camera identifier required.",
+        "camera_config_param_requis": "No valid setting provided (night_vision or floodlight).",
+        "camera_config_night_vision_invalide": "Night vision must be off, on, or auto.",
+        "camera_config_floodlight_invalide": "Floodlight must be true or false.",
+        "camera_config_non_supporte": "This setting is not supported for this camera model by the Blink API.",
+        "camera_config_echec": "Blink refused or did not confirm the camera setting change.",
     },
     "de": {
         "aide_desc": "Lokale Oberfläche, um Blink-Clips anzusehen, einige auszusortieren und zurückzuholen.",
@@ -515,6 +527,12 @@ LIBELLES = {
         "doorbell_duree_invalide": "Die Türklingel-Aufnahmedauer muss zwischen 5 und 300 Sekunden liegen.",
         "doorbell_intervalle_invalide": "Das Ereignis-Abfrageintervall muss zwischen 2 und 60 Sekunden liegen.",
         "aucune_image_enregistrement": "Kein Bild für die Aufnahme empfangen",
+        "camera_config_champ_requis": "Kamerakennung erforderlich.",
+        "camera_config_param_requis": "Keine gültige Einstellung angegeben (night_vision oder floodlight).",
+        "camera_config_night_vision_invalide": "Nachtsicht muss off, on oder auto sein.",
+        "camera_config_floodlight_invalide": "Flutlicht muss true oder false sein.",
+        "camera_config_non_supporte": "Diese Einstellung wird von der Blink-API für dieses Kameramodell nicht unterstützt.",
+        "camera_config_echec": "Blink hat die Einstellungsänderung abgelehnt oder nicht bestätigt.",
     },
 }
 
@@ -3459,6 +3477,81 @@ class Handler(serveweb.Handler):
 
         BLINK.call(apply, timeout=60)
 
+    def camera_config(self, identity: str) -> dict:
+        """Lit les réglages matériels disponibles pour une caméra (selon son modèle Blink)."""
+        def read_cfg(blink):
+            async def run(_blink=blink):
+                _, camera = BLINK.find_camera(_blink, identity)
+                product_type = str(getattr(camera, "product_type", "") or "").strip().lower()
+                camera_type = str(getattr(camera, "camera_type", "") or "").strip().lower()
+                supports_night_vision = product_type in ("owl", "catalina")
+                supports_floodlight = product_type == "superior"
+                night_vision = None
+                night_vision_error = ""
+                if supports_night_vision:
+                    try:
+                        res = await camera.night_vision()
+                        if isinstance(res, dict):
+                            night_vision = res.get("illuminator_enable")
+                    except Exception as err:
+                        night_vision_error = str(err)
+                floodlight_enabled = (
+                    getattr(camera, "floodlight_enabled", None)
+                    if supports_floodlight else None
+                )
+                return {
+                    "product_type": product_type,
+                    "camera_type": camera_type,
+                    "supports_night_vision": supports_night_vision,
+                    "night_vision": night_vision,
+                    "night_vision_error": night_vision_error,
+                    "supports_floodlight": supports_floodlight,
+                    "floodlight_enabled": floodlight_enabled,
+                }
+            return run()
+
+        config = BLINK.call(read_cfg, timeout=30)
+        state = self.system_state()
+        sys_dict = None
+        cam_dict = None
+        for s in state.get("systems", []):
+            for c in s.get("cameras", []):
+                if c.get("key") == identity or c.get("name") == identity:
+                    sys_dict = {"name": s.get("name"), "key": s.get("key"), "armed": bool(s.get("armed"))}
+                    cam_dict = c
+                    break
+            if cam_dict is not None:
+                break
+        return {
+            "system": sys_dict,
+            "camera": cam_dict,
+            "systems": state.get("systems", []),
+            "config": config,
+        }
+
+    def set_camera_config(self, identity: str, *, night_vision=None, floodlight=None) -> dict:
+        """Applique un réglage matériel pris en charge par blinkpy/Blink sur une caméra."""
+        def apply_cfg(blink):
+            async def run(_blink=blink):
+                _, camera = BLINK.find_camera(_blink, identity)
+                product_type = str(getattr(camera, "product_type", "") or "").strip().lower()
+                if night_vision is not None:
+                    if product_type not in ("owl", "catalina"):
+                        raise RuntimeError(msg("camera_config_non_supporte"))
+                    res = await camera.async_set_night_vision(night_vision)
+                    if res is None:
+                        raise RuntimeError(msg("camera_config_echec"))
+                if floodlight is not None:
+                    if product_type != "superior":
+                        raise RuntimeError(msg("camera_config_non_supporte"))
+                    res = await camera.async_set_floodlight(bool(floodlight))
+                    if res is None:
+                        raise RuntimeError(msg("camera_config_echec"))
+            return run()
+
+        BLINK.call(apply_cfg, timeout=60)
+        return self.camera_config(identity)
+
     def reveiller_camera(self, identity: str) -> None:
         """Reveille une camera pour de bon, pas une simple relecture du cache.
 
@@ -4776,6 +4869,17 @@ class Handler(serveweb.Handler):
                 self.send_json({"error": str(error)}, 503)
             return
 
+        if route == "/api/camera-config":
+            name = parse_qs(urlparse(self.path).query).get("name", [""])[0].strip()
+            if not name:
+                self.send_json({"error": msg("camera_config_champ_requis")}, 400)
+                return
+            try:
+                self.send_json(self.camera_config(name))
+            except RuntimeError as error:
+                self.send_json({"error": str(error)}, 503)
+            return
+
         if route == "/api/attente-module":
             self.send_attente_module()
             return
@@ -5652,6 +5756,34 @@ class Handler(serveweb.Handler):
                 self.send_json({"error": str(error)}, 503)
             return
 
+        if route == "/api/camera-config":
+            name = str(payload.get("name", "")).strip()
+            if not name:
+                self.send_json({"error": msg("camera_config_champ_requis")}, 400)
+                return
+            has_nv = "night_vision" in payload and payload["night_vision"] is not None
+            has_fl = "floodlight" in payload and payload["floodlight"] is not None
+            if not has_nv and not has_fl:
+                self.send_json({"error": msg("camera_config_param_requis")}, 400)
+                return
+            nv = None
+            fl = None
+            if has_nv:
+                nv = str(payload["night_vision"]).strip().lower()
+                if nv not in ("off", "on", "auto"):
+                    self.send_json({"error": msg("camera_config_night_vision_invalide")}, 400)
+                    return
+            if has_fl:
+                if not isinstance(payload["floodlight"], bool):
+                    self.send_json({"error": msg("camera_config_floodlight_invalide")}, 400)
+                    return
+                fl = payload["floodlight"]
+            try:
+                self.send_json(self.set_camera_config(name, night_vision=nv, floodlight=fl))
+            except RuntimeError as error:
+                self.send_json({"error": str(error)}, 503)
+            return
+
         if route == "/api/reveiller":
             name = str(payload.get("name", "")).strip()
             try:
@@ -5933,6 +6065,7 @@ __CSS__
   <div id="work"><span id="phase"></span><progress id="bar"></progress></div>
   <p id="dossierAbsent" role="alert" hidden></p>
 </header>
+<div id="systemStatusBar" class="systemStatusBar" hidden></div>
 <div id="doorbellAlertBanner" class="doorbellAlertBanner" hidden>
   <div class="alertIcon">🔔</div>
   <div class="alertContent">
@@ -6390,6 +6523,20 @@ __CSS__
   <div class="row row-boutons">
     <button class="primary" id="rondeDemarrer" data-i18n="ronde.demarrer">Démarrer</button>
     <button id="rondeFermer" data-i18n="reglages.close">Fermer</button>
+  </div>
+</dialog>
+
+<dialog id="cameraSettingsDialog">
+  <h3 id="cameraSettingsTitle" data-i18n="camSettings.title">Réglages de la caméra</h3>
+  <p id="cameraSettingsSubtitle" class="sub"></p>
+  <div id="cameraSettingsStatus" class="camSettingsGrid"></div>
+  <div id="cameraSettingsControls" class="camSettingsControls"></div>
+  <div id="cameraSettingsExtras" class="camSettingsExtras"></div>
+  <p id="cameraSettingsError" class="camSettingsError" hidden></p>
+  <p id="cameraSettingsNote" class="sub tiny" data-i18n="camSettings.unsupportedNote">La sensibilité de mouvement, le délai entre déclenchements, la durée des clips, les zones d'activité et le carillon ne sont pas exposés par l'API Blink / blinkpy (notamment sur la sonnette) et restent à régler dans l'application officielle Blink.</p>
+  <div class="row row-boutons">
+    <button type="button" id="cameraSettingsRefresh" data-i18n="camSettings.refresh">↻ Actualiser</button>
+    <button type="button" id="cameraSettingsClose" data-i18n="reglages.close">Fermer</button>
   </div>
 </dialog>
 
