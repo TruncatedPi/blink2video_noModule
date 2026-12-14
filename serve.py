@@ -2986,6 +2986,24 @@ def _preparer_reglages_web(payload: dict) -> tuple[str, dict]:
     return dossier, reglages
 
 
+def _system_armed(sync, home: dict) -> bool:
+    """Lit l'armement réel du réseau depuis homescreen['networks'] en priorité.
+
+    Sur les appareils sans Sync Module (BlinkLotus, BlinkOwl), blinkpy
+    court-circuite get_network_info() et renvoie dans sync.arm son champ
+    interne `status` (copie figée au démarrage de `enabled` de la caméra),
+    jamais l'état armé/désarmé du réseau. homescreen['networks'] porte
+    l'état réseau réel renvoyé par Blink.
+    """
+    nid = str(getattr(sync, "network_id", "") or "")
+    if nid and isinstance(home, dict):
+        for net in home.get("networks") or []:
+            if isinstance(net, dict) and str(net.get("id") or "") == nid:
+                if isinstance(net.get("armed"), bool):
+                    return net["armed"]
+    return bool(getattr(sync, "arm", False))
+
+
 class Handler(serveweb.Handler):
     # HTTP/1.1 pour garder la connexion ouverte : un navigateur qui se déplace
     # dans une vidéo enchaîne les requêtes Range, une par saut. En HTTP/1.0 il
@@ -3409,9 +3427,9 @@ class Handler(serveweb.Handler):
                 # (1 + 1 par module + 1 par camera, en serie) faisait durer
                 # "Interrogation du systeme Blink..." bien plus que
                 # necessaire pour cette page precise.
-                await _blink.get_homescreen()
                 for sync in _blink.sync.values():
                     await sync.get_network_info()
+                await _blink.get_homescreen()
                 # Les attributs de blinkpy ne disent pas *quand* une mesure a
                 # été prise. L'écran d'accueil, lui, porte un `status` et un
                 # `updated_at` par appareil : sans eux, la température d'une
@@ -3431,7 +3449,7 @@ class Handler(serveweb.Handler):
                     systems.append({
                         "name": name.strip(),
                         "key": system_key(name, sync),
-                        "armed": bool(sync.arm),
+                        "armed": _system_armed(sync, home),
                         "module": MODULE_MODELS.get(module.get("type"))
                                   or (msg("module_type", type=module.get("type"))
                                       if module.get("type") else None),
@@ -3458,24 +3476,40 @@ class Handler(serveweb.Handler):
         state["live_auto_stop_seconds"] = reglages.get("live_auto_stop_seconds", 0)
         return state
 
-    def set_armed(self, scope: str, identity: str, armed: bool) -> None:
+    def set_armed(self, scope: str, identity: str, armed: bool) -> str | None:
         def apply(blink):
             async def run(_blink=blink):
                 if scope == "system":
                     sync = BLINK.find_system(_blink, identity)
-                    await sync.async_arm(armed)
+                    reponse = await sync.async_arm(armed)
                     try:
                         await sync.get_network_info()
                     except Exception:
                         pass
-                    return
+                    blink_message = (
+                        str(reponse["message"]).strip()
+                        if isinstance(reponse, dict) and reponse.get("message") and not reponse.get("id")
+                        else ""
+                    )
+                    if blink_message:
+                        if hasattr(_blink, "get_homescreen"):
+                            try:
+                                await _blink.get_homescreen()
+                            except Exception:
+                                pass
+                        home = getattr(_blink, "homescreen", None) or {}
+                        if _system_armed(sync, home) == bool(armed):
+                            return blink_message
+                        raise RuntimeError(blink_message)
+                    return None
                 _, camera = BLINK.find_camera(_blink, identity)
                 reponse = await camera.async_arm(armed)
                 await _confirmer_armement_camera(_blink, camera, reponse, armed)
                 camera.motion_enabled = armed
+                return None
             return run()
 
-        BLINK.call(apply, timeout=60)
+        return BLINK.call(apply, timeout=60)
 
     def camera_config(self, identity: str) -> dict:
         """Lit les réglages matériels disponibles pour une caméra (selon son modèle Blink)."""
@@ -5750,10 +5784,15 @@ class Handler(serveweb.Handler):
             armed = bool(payload.get("armed"))
             scope = str(payload.get("scope", "camera"))
             try:
-                self.set_armed(scope, name, armed)
-                self.send_json(self.system_state())
+                warning = self.set_armed(scope, name, armed)
+                state = self.system_state()
+                if warning:
+                    state["warning"] = warning
+                self.send_json(state)
             except RuntimeError as error:
                 self.send_json({"error": str(error)}, 503)
+            except Exception as error:
+                self.send_json({"error": f"{type(error).__name__}: {error}"}, 503)
             return
 
         if route == "/api/camera-config":

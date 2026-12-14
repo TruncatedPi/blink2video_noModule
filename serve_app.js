@@ -466,6 +466,8 @@ const I18N = {
     "armBar.motionOff": "Détection : OFF",
     "armBar.refresh": "Actualiser l'état",
     "armBar.loading": "Chargement de l'état Blink…",
+    "armBar.warningTitle": "État mis à jour malgré cet avertissement renvoyé par Blink",
+    "armBar.dismissNotice": "Masquer l'avis",
     "camSettings.btn": "⚙ Réglages",
     "camSettings.btn.title": "État et réglages de la caméra",
     "camSettings.title": "Réglages de la caméra",
@@ -782,6 +784,8 @@ const I18N = {
     "armBar.motionOff": "Motion: OFF",
     "armBar.refresh": "Refresh status",
     "armBar.loading": "Loading Blink status…",
+    "armBar.warningTitle": "State updated despite this warning from Blink",
+    "armBar.dismissNotice": "Dismiss notice",
     "camSettings.btn": "⚙ Settings",
     "camSettings.btn.title": "Camera status and settings",
     "camSettings.title": "Camera settings",
@@ -1163,6 +1167,8 @@ const I18N = {
     "armBar.motionOff": "Erkennung: AUS",
     "armBar.refresh": "Status aktualisieren",
     "armBar.loading": "Blink-Status wird geladen…",
+    "armBar.warningTitle": "Status trotz dieser Warnung von Blink aktualisiert",
+    "armBar.dismissNotice": "Hinweis ausblenden",
     "camSettings.btn": "⚙ Einstellungen",
     "camSettings.btn.title": "Kamerastatus und Einstellungen",
     "camSettings.title": "Kameraeinstellungen",
@@ -3397,6 +3403,8 @@ async function toggleRecord(name, bouton) {
   }
 }
 
+let _systemNotice = null;
+
 async function setArmed(scope, name, armed, bouton = null) {
   const prevCount = $("count").textContent;
   $("count").textContent = t("command.sending");
@@ -3407,7 +3415,23 @@ async function setArmed(scope, name, armed, bouton = null) {
       body: JSON.stringify({ scope, name, armed }),
     });
     const result = await lireJSON(answer);
-    if (result.error) { alert(result.error); return loadSystem(true); }
+    if (result.error) {
+      const errText = String(result.error);
+      _systemNotice = { kind: "error", text: errText };
+      const errEl = $("cameraSettingsError");
+      if ($("cameraSettingsDialog")?.open && errEl) {
+        errEl.className = "camSettingsError";
+        errEl.textContent = errText;
+        errEl.hidden = false;
+      }
+      await loadSystem(true);
+      const bar = $("systemStatusBar");
+      if ((!bar || bar.hidden) && !$("cameraSettingsDialog")?.open) {
+        alert(errText);
+      }
+      return;
+    }
+    _systemNotice = result.warning ? { kind: "warning", text: String(result.warning) } : null;
     system = result;
     if (typeof renderSystemStatusBar === "function") renderSystemStatusBar();
     if ($("view").value === "live") {
@@ -3416,6 +3440,21 @@ async function setArmed(scope, name, armed, bouton = null) {
       $("count").textContent = prevCount;
     }
     if (typeof actualiserDialogueCameraOuvert === "function") actualiserDialogueCameraOuvert();
+  } catch (err) {
+    const errText = String(err);
+    _systemNotice = { kind: "error", text: errText };
+    if (typeof renderSystemStatusBar === "function") renderSystemStatusBar();
+    const errEl = $("cameraSettingsError");
+    if ($("cameraSettingsDialog")?.open && errEl) {
+      errEl.className = "camSettingsError";
+      errEl.textContent = errText;
+      errEl.hidden = false;
+    }
+    const bar = $("systemStatusBar");
+    if ((!bar || bar.hidden) && !$("cameraSettingsDialog")?.open) {
+      alert(errText);
+    }
+    $("count").textContent = prevCount;
   } finally {
     if (bouton && bouton.isConnected) bouton.disabled = false;
   }
@@ -3467,7 +3506,20 @@ function renderSystemStatusBar() {
       ${cams}
     </div>`;
   }).join("");
-  bar.innerHTML = `${groups}
+  const notice = (typeof _systemNotice !== "undefined" && _systemNotice && _systemNotice.text)
+    ? _systemNotice
+    : null;
+  const noticeHtml = notice
+    ? `<span class="sysNotice ${notice.kind === "error" ? "error" : "warning"}"
+             role="${notice.kind === "error" ? "alert" : "status"}"
+             title="${h(notice.kind === "warning" ? t("armBar.warningTitle") : "")}">
+        <span>${notice.kind === "error" ? "✕" : "⚠"} Blink: ${h(notice.text)}</span>
+        <button type="button" class="sysNoticeClose" data-action="dismiss-notice"
+                aria-label="${h(t("armBar.dismissNotice"))}"
+                title="${h(t("armBar.dismissNotice"))}">✕</button>
+      </span>`
+    : "";
+  bar.innerHTML = `${groups}${noticeHtml}
     <button type="button" class="act sysRefreshBtn" data-action="refresh-system"
             title="${h(t("armBar.refresh"))}">↻ ${h(t("armBar.refresh"))}</button>`;
 }
@@ -3494,7 +3546,17 @@ function renderCameraSettingsModal(payload) {
   const cam = payload.camera || {};
   const cfg = payload.config || {};
   const errEl = $("cameraSettingsError");
-  if (errEl) { errEl.hidden = true; errEl.textContent = ""; }
+  if (errEl) {
+    if (typeof _systemNotice !== "undefined" && _systemNotice?.text) {
+      errEl.className = _systemNotice.kind === "error" ? "camSettingsError" : "camSettingsWarning";
+      errEl.textContent = `Blink: ${_systemNotice.text}`;
+      errEl.hidden = false;
+    } else {
+      errEl.className = "camSettingsError";
+      errEl.hidden = true;
+      errEl.textContent = "";
+    }
+  }
 
   const titleParts = [cam.name || _cameraSettingsState?.key || "", cam.model || cfg.product_type || ""].filter(Boolean);
   $("cameraSettingsSubtitle").textContent = titleParts.join(" · ");
@@ -3578,7 +3640,17 @@ async function ouvrirReglagesCamera(cameraKey) {
   $("cameraSettingsControls").innerHTML = "";
   $("cameraSettingsExtras").innerHTML = "";
   const errEl = $("cameraSettingsError");
-  if (errEl) { errEl.hidden = true; errEl.textContent = ""; }
+  if (errEl) {
+    if (typeof _systemNotice !== "undefined" && _systemNotice?.text) {
+      errEl.className = _systemNotice.kind === "error" ? "camSettingsError" : "camSettingsWarning";
+      errEl.textContent = `Blink: ${_systemNotice.text}`;
+      errEl.hidden = false;
+    } else {
+      errEl.className = "camSettingsError";
+      errEl.hidden = true;
+      errEl.textContent = "";
+    }
+  }
   if (!dlg.open) dlg.showModal();
   try {
     const resp = await fetch(`/api/camera-config?name=${encodeURIComponent(cameraKey)}`, { cache: "no-store" });
@@ -5388,7 +5460,11 @@ $("systemStatusBar")?.addEventListener("click", (event) => {
     setArmed(cible.dataset.scope, name, cible.dataset.armed === "true", cible);
   } else if (action === "camera-settings") {
     ouvrirReglagesCamera(name);
+  } else if (action === "dismiss-notice") {
+    _systemNotice = null;
+    renderSystemStatusBar();
   } else if (action === "refresh-system") {
+    _systemNotice = null;
     cible.disabled = true;
     loadSystem(true).finally(() => { if (cible.isConnected) cible.disabled = false; });
   }
@@ -5406,7 +5482,17 @@ $("cameraSettingsDialog")?.addEventListener("click", async (event) => {
   const action = btn.dataset.modalAction;
   const name = btn.dataset.name || "";
   const errEl = $("cameraSettingsError");
-  if (errEl) { errEl.hidden = true; errEl.textContent = ""; }
+  if (errEl) {
+    if (typeof _systemNotice !== "undefined" && _systemNotice?.text) {
+      errEl.className = _systemNotice.kind === "error" ? "camSettingsError" : "camSettingsWarning";
+      errEl.textContent = `Blink: ${_systemNotice.text}`;
+      errEl.hidden = false;
+    } else {
+      errEl.className = "camSettingsError";
+      errEl.hidden = true;
+      errEl.textContent = "";
+    }
+  }
   if (action === "arm") {
     await setArmed(btn.dataset.scope, name, btn.dataset.armed === "true", btn);
   } else if (action === "wake") {

@@ -128,6 +128,17 @@ def normaliser_sourdines(ignores, cameras: dict, precedentes=None) -> set:
     return resultat
 
 
+def _system_armed(sync, home: dict) -> bool:
+    """Lit l'armement réel du réseau depuis homescreen['networks'] en priorité."""
+    nid = str(getattr(sync, "network_id", "") or "")
+    if nid and isinstance(home, dict):
+        for net in home.get("networks") or []:
+            if isinstance(net, dict) and str(net.get("id") or "") == nid:
+                if isinstance(net.get("armed"), bool):
+                    return net["armed"]
+    return bool(getattr(sync, "arm", False))
+
+
 def _photos_cameras(blink, home: dict) -> dict:
     bruts = [item for groupe in ("cameras", "owls", "doorbells")
              for item in home.get(groupe) or [] if isinstance(item, dict)]
@@ -176,13 +187,13 @@ def _photos_cameras(blink, home: dict) -> dict:
                        "armed": bool(enabled),
                        "battery": info.get("battery", camera.attributes.get("battery")
                                            if fiable else None),
-                       "system_armed": bool(getattr(sync, "arm", False))})
+                       "system_armed": _system_armed(sync, home)})
     for index, (sync, camera, meta) in enumerate(objets):
         if index not in utilises:
             photos.append({**meta, "online": True,
                            "armed": bool(camera.motion_enabled),
                            "battery": camera.attributes.get("battery"),
-                           "system_armed": bool(sync.arm)})
+                           "system_armed": _system_armed(sync, home)})
     return _libelles_cameras(photos)
 
 

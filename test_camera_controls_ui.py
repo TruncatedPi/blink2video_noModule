@@ -20,6 +20,7 @@ _TEST_HOME = tempfile.TemporaryDirectory(prefix="blink-camera-controls-")
 os.environ["BLINK_HOME"] = _TEST_HOME.name
 
 import serve  # noqa: E402
+import watch  # noqa: E402
 
 
 class _FakeCamera:
@@ -262,6 +263,7 @@ const h = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(
 const estMasquee = (name) => name === "HiddenCam";
 const comparerCamerasDirect = (a, b) => String(a.name).localeCompare(String(b.name));
 let system = null;
+let _systemNotice = null;
 {code}
 
 const out = {{}};
@@ -285,6 +287,15 @@ out.armedShown = !bar.hidden;
 out.armedHtml = bar.innerHTML;
 
 system.systems[0].armed = false;
+_systemNotice = {{ kind: "warning", text: "No Cameras Enabled for Motion" }};
+renderSystemStatusBar();
+out.warningHtml = bar.innerHTML;
+
+_systemNotice = {{ kind: "error", text: "System is busy" }};
+renderSystemStatusBar();
+out.errorHtml = bar.innerHTML;
+
+_systemNotice = null;
 renderSystemStatusBar();
 out.disarmedHtml = bar.innerHTML;
 
@@ -301,9 +312,176 @@ console.log(JSON.stringify(out));
         self.assertIn("OFFLINE", out["armedHtml"])
         self.assertIn('data-action="camera-settings"', out["armedHtml"])
         self.assertNotIn("HiddenCam", out["armedHtml"])
+        self.assertNotIn("sysNotice", out["armedHtml"])
+        self.assertIn("sysNotice warning", out["warningHtml"])
+        self.assertIn("Blink: No Cameras Enabled for Motion", out["warningHtml"])
+        self.assertIn('data-action="dismiss-notice"', out["warningHtml"])
+        self.assertIn("sysNotice error", out["errorHtml"])
+        self.assertIn("Blink: System is busy", out["errorHtml"])
         self.assertIn("Disarmed", out["disarmedHtml"])
         self.assertIn(">Arm</button>", out["disarmedHtml"])
         self.assertIn("no effect, system disarmed", out["disarmedHtml"])
+        self.assertNotIn("sysNotice", out["disarmedHtml"])
+
+
+class TestSyncLessArmedState(unittest.TestCase):
+    def test_system_state_uses_homescreen_networks_armed_over_stale_sync_arm(self):
+        cam = SimpleNamespace(
+            name="Doorbell",
+            device_id="167612",
+            network_id="498256",
+            motion_enabled=True,
+            attributes={},
+        )
+        sync = SimpleNamespace(
+            name="Doorbell",
+            network_id="498256",
+            sync_id="167612",
+            arm=True,
+            cameras={"Doorbell": cam},
+            get_network_info=mock.AsyncMock(return_value=True),
+        )
+        for net_armed in (False, True):
+            with self.subTest(net_armed=net_armed):
+                blink = SimpleNamespace(
+                    sync={"Doorbell": sync},
+                    homescreen={
+                        "networks": [{"id": 498256, "armed": net_armed}],
+                        "doorbells": [{
+                            "id": 167612,
+                            "network_id": 498256,
+                            "name": "Doorbell",
+                            "enabled": True,
+                            "status": "online",
+                        }],
+                    },
+                    get_homescreen=mock.AsyncMock(),
+                )
+                handler = serve.Handler.__new__(serve.Handler)
+                handler.paths = {}
+                handler.timezone = serve.ZoneInfo("UTC")
+                with mock.patch.object(serve, "read_entries", return_value=[]), \
+                     mock.patch.object(serve, "provenances", return_value={}), \
+                     mock.patch.object(serve.runtime, "passages", return_value={}), \
+                     mock.patch.object(serve.runtime, "lire_reglages", return_value={}), \
+                     mock.patch.object(serve.BLINK, "call", side_effect=lambda fn, timeout=60.0: asyncio.run(fn(blink))):
+                    state = handler.system_state()
+                self.assertEqual(state["systems"][0]["armed"], net_armed)
+
+    def test_system_state_falls_back_to_sync_arm_without_networks_entry(self):
+        sync = SimpleNamespace(
+            name="Home",
+            network_id="701",
+            sync_id="901",
+            arm=True,
+            cameras={},
+            get_network_info=mock.AsyncMock(return_value=True),
+        )
+        blink = SimpleNamespace(
+            sync={"Home": sync},
+            homescreen={},
+            get_homescreen=mock.AsyncMock(),
+        )
+        handler = serve.Handler.__new__(serve.Handler)
+        handler.paths = {}
+        handler.timezone = serve.ZoneInfo("UTC")
+        with mock.patch.object(serve, "read_entries", return_value=[]), \
+             mock.patch.object(serve, "provenances", return_value={}), \
+             mock.patch.object(serve.runtime, "passages", return_value={}), \
+             mock.patch.object(serve.runtime, "lire_reglages", return_value={}), \
+             mock.patch.object(serve.BLINK, "call", side_effect=lambda fn, timeout=60.0: asyncio.run(fn(blink))):
+            state = handler.system_state()
+        self.assertIs(state["systems"][0]["armed"], True)
+
+    def test_set_armed_system_raises_on_blink_error_dict_and_post_returns_503(self):
+        sync = SimpleNamespace(
+            name="Doorbell",
+            network_id="498256",
+            sync_id="167612",
+            arm=True,
+            cameras={},
+            async_arm=mock.AsyncMock(return_value={"code": 307, "message": "System is busy"}),
+            get_network_info=mock.AsyncMock(return_value=True),
+        )
+        blink = SimpleNamespace(sync={"Doorbell": sync})
+        handler = serve.Handler.__new__(serve.Handler)
+        handler.paths = {}
+        handler.headers = {"Host": "127.0.0.1", "X-Blink-Token": serve.TOKEN}
+        with mock.patch.object(serve.BLINK, "find_system", return_value=sync), \
+             mock.patch.object(serve.BLINK, "call", side_effect=lambda fn, timeout=60.0: asyncio.run(fn(blink))):
+            with self.assertRaisesRegex(RuntimeError, "System is busy"):
+                handler.set_armed("system", "sys-key", False)
+
+            body = json.dumps({"scope": "system", "name": "sys-key", "armed": False}).encode("utf-8")
+            handler.path = "/api/arm"
+            handler.headers = {**handler.headers, "Content-Length": str(len(body)), "Content-Type": "application/json"}
+            handler.rfile = io.BytesIO(body)
+            responses = []
+            handler.send_json = lambda payload, code=200: responses.append((code, payload))
+            handler.do_POST()
+        self.assertEqual(responses, [(503, {"error": "System is busy"})])
+
+    def test_watch_photos_cameras_reads_system_armed_from_homescreen_networks(self):
+        cam = SimpleNamespace(
+            device_id="167612",
+            network_id="498256",
+            motion_enabled=True,
+            attributes={},
+        )
+        sync = SimpleNamespace(network_id="498256", arm=True, cameras={"Doorbell": cam})
+        blink = SimpleNamespace(sync={"Doorbell": sync})
+        home = {
+            "networks": [{"id": 498256, "armed": False}],
+            "doorbells": [{
+                "id": 167612,
+                "network_id": 498256,
+                "name": "Doorbell",
+                "enabled": True,
+                "status": "online",
+                "battery": "ok",
+            }],
+        }
+        photos = watch._photos_cameras(blink, home)
+        self.assertIs(photos["Doorbell"]["system_armed"], False)
+        self.assertIs(photos["Doorbell"]["armed"], True)
+
+    def test_post_arm_returns_200_with_warning_when_state_actually_changed_despite_blink_message(self):
+        sync = SimpleNamespace(
+            name="Doorbell",
+            network_id="498256",
+            sync_id="167612",
+            arm=True,
+            cameras={},
+            async_arm=mock.AsyncMock(return_value={"message": "No Cameras Enabled for Motion"}),
+            get_network_info=mock.AsyncMock(return_value=True),
+        )
+        blink = SimpleNamespace(
+            sync={"Doorbell": sync},
+            homescreen={"networks": [{"id": 498256, "armed": False}]},
+            get_homescreen=mock.AsyncMock(),
+        )
+        handler = serve.Handler.__new__(serve.Handler)
+        handler.paths = {}
+        handler.timezone = serve.ZoneInfo("UTC")
+        handler.headers = {"Host": "127.0.0.1", "X-Blink-Token": serve.TOKEN}
+        with mock.patch.object(serve, "read_entries", return_value=[]), \
+             mock.patch.object(serve, "provenances", return_value={}), \
+             mock.patch.object(serve.runtime, "passages", return_value={}), \
+             mock.patch.object(serve.runtime, "lire_reglages", return_value={}), \
+             mock.patch.object(serve.BLINK, "find_system", return_value=sync), \
+             mock.patch.object(serve.BLINK, "call", side_effect=lambda fn, timeout=60.0: asyncio.run(fn(blink))):
+            body = json.dumps({"scope": "system", "name": "sys-key", "armed": False}).encode("utf-8")
+            handler.path = "/api/arm"
+            handler.headers = {**handler.headers, "Content-Length": str(len(body)), "Content-Type": "application/json"}
+            handler.rfile = io.BytesIO(body)
+            responses = []
+            handler.send_json = lambda payload, code=200: responses.append((code, payload))
+            handler.do_POST()
+        self.assertEqual(len(responses), 1)
+        code, res = responses[0]
+        self.assertEqual(code, 200)
+        self.assertEqual(res["warning"], "No Cameras Enabled for Motion")
+        self.assertIs(res["systems"][0]["armed"], False)
 
 
 if __name__ == "__main__":

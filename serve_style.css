@@ -471,6 +471,45 @@
     margin: 0 0 10px;
     font-size: 13px;
   }
+  .camSettingsWarning {
+    color: #f6d58e;
+    margin: 0 0 10px;
+    font-size: 13px;
+  }
+  .sysNotice {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px;
+    border-radius: 7px;
+    border: 1px solid var(--line);
+    font-size: 12px;
+    line-height: 1.3;
+  }
+  .sysNotice.warning {
+    background: #3b2f16;
+    border-color: #c8962e;
+    color: #f6d58e;
+  }
+  .sysNotice.error {
+    background: #4a2320;
+    border-color: var(--out);
+    color: #ffb3ab;
+  }
+  .sysNoticeClose {
+    background: transparent;
+    border: none;
+    color: inherit;
+    padding: 0 2px;
+    font-size: 12px;
+    line-height: 1;
+    opacity: 0.75;
+    cursor: pointer;
+  }
+  .sysNoticeClose:hover {
+    opacity: 1;
+    border-color: transparent;
+  }
   #cameraSettingsNote {
     margin: 8px 0 14px;
   }
