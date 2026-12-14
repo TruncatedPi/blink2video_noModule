@@ -497,6 +497,16 @@ const I18N = {
     "camSettings.apply": "Appliquer",
     "camSettings.saved": "Enregistré ✓",
     "camSettings.unsupportedNote": "La sensibilité de mouvement, le délai entre déclenchements, la durée des clips, les zones d'activité et le carillon ne sont pas exposés par l'API Blink / blinkpy (notamment sur la sonnette) et restent à régler dans l'application officielle Blink.",
+    "directRetention.title": "Rétention des directs",
+    "directRetention.discardAfter": "Écarter après",
+    "directRetention.deleteAfter": "Supprimer après",
+    "directRetention.days": "j",
+    "directRetention.hint": "(0 = désactivé)",
+    "directRetention.save": "Enregistrer",
+    "directRetention.applyNow": "Appliquer maintenant",
+    "directRetention.applying": "Application…",
+    "directRetention.saved": "Règles enregistrées ✓",
+    "directRetention.applied": "{scanned} analysé(s) · {discarded} écarté(s) · {deleted} supprimé(s)",
   },
   en: {
     "view.live": "Live Views", "view.direct": "Live Recordings",
@@ -815,6 +825,16 @@ const I18N = {
     "camSettings.apply": "Apply",
     "camSettings.saved": "Saved ✓",
     "camSettings.unsupportedNote": "Motion sensitivity, retrigger time, clip length, activity zones, and chime settings are not exposed by the Blink API / blinkpy (especially on Blink Video Doorbells) and must be changed in the official Blink app.",
+    "directRetention.title": "Live retention",
+    "directRetention.discardAfter": "Discard after",
+    "directRetention.deleteAfter": "Delete after",
+    "directRetention.days": "days",
+    "directRetention.hint": "(0 = off)",
+    "directRetention.save": "Save",
+    "directRetention.applyNow": "Apply now",
+    "directRetention.applying": "Applying…",
+    "directRetention.saved": "Rules saved ✓",
+    "directRetention.applied": "{scanned} scanned · {discarded} discarded · {deleted} deleted",
   },
   // Allemand (issue #176) : une clé absente se rend en anglais, voir t().
   de: {
@@ -1198,6 +1218,16 @@ const I18N = {
     "camSettings.apply": "Anwenden",
     "camSettings.saved": "Gespeichert ✓",
     "camSettings.unsupportedNote": "Bewegungsempfindlichkeit, Auslöseverzögerung, Cliplänge, Aktivitätszonen und Klingeleinstellungen werden von der Blink-API / blinkpy (insbesondere bei Türklingeln) nicht bereitgestellt und müssen in der offiziellen Blink-App geändert werden.",
+    "directRetention.title": "Live-Aufbewahrung",
+    "directRetention.discardAfter": "Aussortieren nach",
+    "directRetention.deleteAfter": "Löschen nach",
+    "directRetention.days": "Tage",
+    "directRetention.hint": "(0 = aus)",
+    "directRetention.save": "Speichern",
+    "directRetention.applyNow": "Jetzt anwenden",
+    "directRetention.applying": "Wird angewendet…",
+    "directRetention.saved": "Regeln gespeichert ✓",
+    "directRetention.applied": "{scanned} geprüft · {discarded} aussortiert · {deleted} gelöscht",
   },
 };
 let _lang = "fr";
@@ -3893,6 +3923,93 @@ function changerPageClips(page, direction, taille = clipsParPage) {
   controle?.focus({ preventScroll: true });
 }
 
+let _directRetentionMessage = null;
+
+function barreRetentionDirects() {
+  const cfg = (typeof data !== "undefined" && data?.direct_retention) || { discard_days: 10, delete_days: 20 };
+  const discardDays = cfg.discard_days ?? 10;
+  const deleteDays = cfg.delete_days ?? 20;
+  const msgObj = (typeof _directRetentionMessage !== "undefined" && _directRetentionMessage)
+    ? _directRetentionMessage
+    : null;
+  const statusClass = msgObj?.isError ? "directRetentionStatus error" : "directRetentionStatus";
+  const statusText = msgObj?.text ? h(msgObj.text) : "";
+  return `<div class="directRetentionBar">
+    <span class="directRetentionTitle">${h(t("directRetention.title"))}</span>
+    <label class="directRetentionField">${h(t("directRetention.discardAfter"))}
+      <input type="number" id="directDiscardDays" min="0" max="3650" value="${h(String(discardDays))}">
+      <span>${h(t("directRetention.days"))}</span>
+    </label>
+    <label class="directRetentionField">${h(t("directRetention.deleteAfter"))}
+      <input type="number" id="directDeleteDays" min="0" max="3650" value="${h(String(deleteDays))}">
+      <span>${h(t("directRetention.days"))}</span>
+    </label>
+    <span class="sub tiny">${h(t("directRetention.hint"))}</span>
+    <button type="button" class="act" data-action="direct-retention-save">${h(t("directRetention.save"))}</button>
+    <button type="button" class="act primary" data-action="direct-retention-apply">${h(t("directRetention.applyNow"))}</button>
+    <span id="directRetentionStatus" class="${statusClass}">${statusText}</span>
+  </div>`;
+}
+
+async function enregistrerRetentionDirects(applyNow, bouton = null) {
+  const statusEl = $("directRetentionStatus");
+  const discardRaw = ($("directDiscardDays")?.value ?? "").trim();
+  const deleteRaw = ($("directDeleteDays")?.value ?? "").trim();
+  const prevText = bouton ? bouton.textContent : "";
+  if (bouton) {
+    bouton.disabled = true;
+    if (applyNow) bouton.textContent = t("directRetention.applying");
+  }
+  try {
+    const resp = await fetch("/api/direct-retention", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ discard_days: discardRaw, delete_days: deleteRaw, apply_now: Boolean(applyNow) }),
+    });
+    const res = await lireJSON(resp);
+    if (!resp.ok || res.error) {
+      const errMsg = String(res.error || `HTTP ${resp.status}`);
+      _directRetentionMessage = { text: errMsg, isError: true };
+      if (statusEl) {
+        statusEl.className = "directRetentionStatus error";
+        statusEl.textContent = errMsg;
+      }
+      return;
+    }
+    if (typeof data === "object" && data) {
+      data.direct_retention = { discard_days: res.discard_days, delete_days: res.delete_days };
+    }
+    if (applyNow) {
+      const summary = tf("directRetention.applied", {
+        scanned: res.scanned ?? 0,
+        discarded: res.discarded ?? 0,
+        deleted: res.deleted ?? 0,
+      });
+      _directRetentionMessage = { text: summary, isError: false };
+      await load();
+    } else {
+      const savedText = t("directRetention.saved");
+      _directRetentionMessage = { text: savedText, isError: false };
+      if (statusEl) {
+        statusEl.className = "directRetentionStatus";
+        statusEl.textContent = savedText;
+      }
+    }
+  } catch (err) {
+    const errMsg = String(err);
+    _directRetentionMessage = { text: errMsg, isError: true };
+    if (statusEl) {
+      statusEl.className = "directRetentionStatus error";
+      statusEl.textContent = errMsg;
+    }
+  } finally {
+    if (bouton && bouton.isConnected) {
+      bouton.disabled = false;
+      bouton.textContent = prevText;
+    }
+  }
+}
+
 function renderClips() {
   nettoyerLecteursClips();
   // Propre au genre affiché (clip ou direct) : data.clips mélange les deux
@@ -3914,6 +4031,10 @@ function renderClips() {
     ? tf("clips.window", { m: genre.length, total: data.total_known[kindAttendu] })
     : "";
 
+  const barreRetention = (kindAttendu === "direct" && typeof barreRetentionDirects === "function")
+    ? barreRetentionDirects()
+    : "";
+
   if (!clips.length) {
     // Distinguer « rien ne correspond au filtre » de « rien n'a jamais été
     // récupéré » : dans le second cas, la cause la plus fréquente est l'absence
@@ -3926,16 +4047,16 @@ function renderClips() {
     // "clips.none.ever" parle de téléchargement/clé USB, propre aux clips
     // de détection - sans objet pour un enregistrement du direct, qui a son
     // propre message ("direct.none.ever").
-    $("list").innerHTML = genre.length
+    $("list").innerHTML = barreRetention + (genre.length
       ? `<p class="empty">${t("clips.none.filtered")}</p>`
-      : `<p class="empty">${t(kindAttendu === "direct" ? "direct.none.ever" : "clips.none.ever")}</p>`;
+      : `<p class="empty">${t(kindAttendu === "direct" ? "direct.none.ever" : "clips.none.ever")}</p>`);
     return;
   }
   const tranche = clips.slice(pageClips * taille, (pageClips + 1) * taille);
   const navigation = navigationClips(clips.length, pages);
   const days = [...new Set(tranche.map((c) => c.day))];
   trancheAffichee = tranche;
-  $("list").innerHTML = (barrePaginationHaute ? navigation : "") + barreSelectionPage() + days.map((day) => `
+  $("list").innerHTML = barreRetention + (barrePaginationHaute ? navigation : "") + barreSelectionPage() + days.map((day) => `
     <h2>${h(dateLocale(day))}</h2>
     <div class="grid">${tranche.filter((c) => c.day === day).map(card).join("")}</div>
   `).join("") + navigation;
@@ -5427,6 +5548,12 @@ $("list").addEventListener("click", (event) => {
       break;
     case "delete-snapshot":
       supprimerSnapshot(cible.dataset.fichier, cible);
+      break;
+    case "direct-retention-save":
+      if (typeof enregistrerRetentionDirects === "function") enregistrerRetentionDirects(false, cible);
+      break;
+    case "direct-retention-apply":
+      if (typeof enregistrerRetentionDirects === "function") enregistrerRetentionDirects(true, cible);
       break;
   }
 });

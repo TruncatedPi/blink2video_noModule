@@ -223,6 +223,8 @@ LIBELLES = {
         "camera_config_floodlight_invalide": "Le projecteur doit valoir true ou false.",
         "camera_config_non_supporte": "Ce réglage n'est pas pris en charge pour ce modèle par l'API Blink.",
         "camera_config_echec": "Blink a refusé ou n'a pas confirmé le changement de réglage.",
+        "direct_retention_jours_invalide": "La durée doit être un entier entre 0 (désactivé) et {maximum} jours.",
+        "direct_retention_ordre_invalide": "Le délai avant suppression doit être supérieur ou égal au délai avant mise à l'écart (lorsque les deux sont activés).",
     },
     "en": {
         "aide_desc": "Local interface to watch Blink clips, discard some and bring them back.",
@@ -386,6 +388,8 @@ LIBELLES = {
         "camera_config_floodlight_invalide": "Floodlight must be true or false.",
         "camera_config_non_supporte": "This setting is not supported for this camera model by the Blink API.",
         "camera_config_echec": "Blink refused or did not confirm the camera setting change.",
+        "direct_retention_jours_invalide": "Days must be an integer between 0 (disabled) and {maximum}.",
+        "direct_retention_ordre_invalide": "Delete-after days must be greater than or equal to discard-after days when both are enabled.",
     },
     "de": {
         "aide_desc": "Lokale Oberfläche, um Blink-Clips anzusehen, einige auszusortieren und zurückzuholen.",
@@ -533,6 +537,8 @@ LIBELLES = {
         "camera_config_floodlight_invalide": "Flutlicht muss true oder false sein.",
         "camera_config_non_supporte": "Diese Einstellung wird von der Blink-API für dieses Kameramodell nicht unterstützt.",
         "camera_config_echec": "Blink hat die Einstellungsänderung abgelehnt oder nicht bestätigt.",
+        "direct_retention_jours_invalide": "Die Anzahl der Tage muss eine ganze Zahl zwischen 0 (deaktiviert) und {maximum} sein.",
+        "direct_retention_ordre_invalide": "Die Tage bis zum Löschen müssen größer oder gleich den Tagen bis zum Aussortieren sein, wenn beides aktiv ist.",
     },
 }
 
@@ -951,9 +957,23 @@ def _doorbell_monitor_loop() -> None:
         DOORBELL_MONITOR_STOP.wait(interval)
 
 
+def _direct_retention_loop() -> None:
+    if DOORBELL_MONITOR_STOP.wait(30):
+        return
+    while not DOORBELL_MONITOR_STOP.is_set():
+        try:
+            appliquer_retention_directs(Handler.paths)
+        except Exception:
+            pass
+        DOORBELL_MONITOR_STOP.wait(DIRECT_RETENTION_INTERVAL_SECONDS)
+
+
+DIRECT_RETENTION_THREAD: threading.Thread | None = None
+
+
 def demarrer_moniteur_evenements() -> None:
     """Starts the background doorbell event monitor thread."""
-    global DOORBELL_MONITOR_THREAD, DOORBELL_RECORD_THREAD
+    global DOORBELL_MONITOR_THREAD, DOORBELL_RECORD_THREAD, DIRECT_RETENTION_THREAD
     DOORBELL_MONITOR_STOP.clear()
     with DOORBELL_EVENTS_LOCK:
         if not DOORBELL_EVENTS:
@@ -969,6 +989,10 @@ def demarrer_moniteur_evenements() -> None:
         DOORBELL_RECORD_THREAD = threading.Thread(
             target=_doorbell_record_loop, name="doorbell_recorder", daemon=True)
         DOORBELL_RECORD_THREAD.start()
+    if DIRECT_RETENTION_THREAD is None or not DIRECT_RETENTION_THREAD.is_alive():
+        DIRECT_RETENTION_THREAD = threading.Thread(
+            target=_direct_retention_loop, name="direct_retention", daemon=True)
+        DIRECT_RETENTION_THREAD.start()
 
 
 def arreter_moniteur_evenements() -> None:
@@ -1449,6 +1473,159 @@ ASSEMBLED_DURATIONS = "assembled_durations.json"
 # Fichier à part, aussi simple qu'un ensemble d'identités - pas de statut par
 # clip à fusionner avec autre chose, contrairement au registre.
 DIRECT_EXCLUSION = "direct_exclusion.json"
+DIRECT_RETENTION_FILE = "blink_direct_retention.json"
+DIRECT_RETENTION_DEFAUT = {"discard_days": 10, "delete_days": 20}
+DIRECT_RETENTION_MAX_JOURS = 3650
+DIRECT_RETENTION_INTERVAL_SECONDS = 3600
+
+
+def _entier_retention(valeur) -> int:
+    if isinstance(valeur, (bool, float)):
+        raise ValueError(msg("direct_retention_jours_invalide", maximum=DIRECT_RETENTION_MAX_JOURS))
+    if isinstance(valeur, int):
+        n = valeur
+    elif isinstance(valeur, str):
+        texte = valeur.strip()
+        if not texte or not texte.isdigit():
+            raise ValueError(msg("direct_retention_jours_invalide", maximum=DIRECT_RETENTION_MAX_JOURS))
+        n = int(texte)
+    else:
+        raise ValueError(msg("direct_retention_jours_invalide", maximum=DIRECT_RETENTION_MAX_JOURS))
+    if not 0 <= n <= DIRECT_RETENTION_MAX_JOURS:
+        raise ValueError(msg("direct_retention_jours_invalide", maximum=DIRECT_RETENTION_MAX_JOURS))
+    return n
+
+
+def _lire_retention_directs() -> dict:
+    brut = md.load_json(runtime.app_dir() / DIRECT_RETENTION_FILE, {})
+    resultat = dict(DIRECT_RETENTION_DEFAUT)
+    if isinstance(brut, dict):
+        for cle in ("discard_days", "delete_days"):
+            if cle in brut:
+                try:
+                    resultat[cle] = _entier_retention(brut[cle])
+                except ValueError:
+                    pass
+    return resultat
+
+
+def _valider_retention_directs(payload: dict) -> dict:
+    actuel = _lire_retention_directs()
+    discard_raw = payload.get("discard_days", actuel["discard_days"])
+    if discard_raw is None:
+        discard_raw = actuel["discard_days"]
+    delete_raw = payload.get("delete_days", actuel["delete_days"])
+    if delete_raw is None:
+        delete_raw = actuel["delete_days"]
+    discard_days = _entier_retention(discard_raw)
+    delete_days = _entier_retention(delete_raw)
+    if discard_days > 0 and delete_days > 0 and delete_days < discard_days:
+        raise ValueError(msg("direct_retention_ordre_invalide"))
+    return {"discard_days": discard_days, "delete_days": delete_days}
+
+
+def _ecrire_retention_directs(config: dict) -> dict:
+    valide = _valider_retention_directs(config)
+    md.save_json(runtime.app_dir() / DIRECT_RETENTION_FILE, valide)
+    return valide
+
+
+def _date_enregistrement_direct(video: Path) -> dt.datetime:
+    try:
+        return dt.datetime.strptime(
+            video.stem[:20], "%Y-%m-%d_%H-%M-%SZ"
+        ).replace(tzinfo=dt.timezone.utc)
+    except ValueError:
+        return dt.datetime.fromtimestamp(
+            video.stat().st_mtime, dt.timezone.utc
+        )
+
+
+def appliquer_retention_directs(paths: dict, config: dict | None = None, *,
+                                now: dt.datetime | None = None) -> dict:
+    """Applique les règles d'écart (discard) et de suppression (delete) sur Blink_Direct."""
+    regle = _valider_retention_directs(config) if config is not None else _lire_retention_directs()
+    discard_days = regle["discard_days"]
+    delete_days = regle["delete_days"]
+    now_utc = (now or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc)
+
+    scanned = 0
+    discarded = 0
+    deleted = 0
+    errors = 0
+
+    racine_direct = paths.get("direct") if isinstance(paths, dict) else None
+    if racine_direct is None or not Path(racine_direct).is_dir():
+        return {
+            "ok": True,
+            "discard_days": discard_days,
+            "delete_days": delete_days,
+            "scanned": 0,
+            "discarded": 0,
+            "deleted": 0,
+            "errors": 0,
+        }
+
+    racine_path = Path(racine_direct)
+    racine_resolue = racine_path.resolve()
+    racine_thumbs = Path(paths["thumbs"]) if isinstance(paths, dict) and paths.get("thumbs") else None
+
+    with _VERROU_EXCLUSION_DIRECTE:
+        exclusion_directe = _lire_exclusion_directe(paths)
+        modifie = False
+        for camera_dir in sorted(
+            p for p in racine_path.iterdir()
+            if p.is_dir() and not p.name.startswith(".")
+        ):
+            for video in sorted(camera_dir.rglob("*.mp4")):
+                if not md.valid_mp4(video):
+                    continue
+                scanned += 1
+                identity = f"{camera_dir.name}/{video.relative_to(camera_dir).as_posix()}"
+                try:
+                    created = _date_enregistrement_direct(video)
+                except OSError:
+                    errors += 1
+                    continue
+                age_days = (now_utc - created).total_seconds() / 86400.0
+                if delete_days > 0 and age_days >= delete_days:
+                    try:
+                        chemin = _chemin_direct_confine(racine_path, identity)
+                        chemin.unlink(missing_ok=True)
+                        if racine_thumbs is not None:
+                            thumb = (racine_thumbs / "direct" / Path(identity)).with_suffix(".jpg")
+                            thumb.unlink(missing_ok=True)
+                        for dossier in (chemin.parent, chemin.parent.parent):
+                            if (dossier == racine_resolue
+                                    or not runtime.est_relatif_a(dossier, racine_resolue)):
+                                break
+                            try:
+                                dossier.rmdir()
+                            except OSError:
+                                break
+                        if identity in exclusion_directe:
+                            exclusion_directe.discard(identity)
+                            modifie = True
+                        deleted += 1
+                    except (OSError, ValueError):
+                        errors += 1
+                elif discard_days > 0 and age_days >= discard_days:
+                    if identity not in exclusion_directe:
+                        exclusion_directe.add(identity)
+                        modifie = True
+                        discarded += 1
+        if modifie:
+            _ecrire_exclusion_directe(paths, exclusion_directe)
+
+    return {
+        "ok": True,
+        "discard_days": discard_days,
+        "delete_days": delete_days,
+        "scanned": scanned,
+        "discarded": discarded,
+        "deleted": deleted,
+        "errors": errors,
+    }
 
 
 def _identite_selection_valide(identity: str) -> bool:
@@ -1825,14 +2002,7 @@ def collect(paths: dict, timezone: ZoneInfo, ffmpeg: str = "",
                 if not md.valid_mp4(video):
                     continue
                 identity = f"{camera_dir.name}/{video.relative_to(camera_dir).as_posix()}"
-                try:
-                    created = dt.datetime.strptime(
-                        video.stem[:20], "%Y-%m-%d_%H-%M-%SZ"
-                    ).replace(tzinfo=dt.timezone.utc)
-                except ValueError:
-                    created = dt.datetime.fromtimestamp(
-                        video.stat().st_mtime, dt.timezone.utc
-                    )
+                created = _date_enregistrement_direct(video)
                 local = created.astimezone(timezone)
                 total_direct += 1
                 if depuis is not None and local < depuis:
@@ -1894,6 +2064,7 @@ def collect(paths: dict, timezone: ZoneInfo, ffmpeg: str = "",
         # suppression automatique (issue GitHub #1) : redondant, le clip sera
         # de toute façon retiré de sa source au prochain téléchargement réussi.
         "suppressionAuto": sorted(suppression_auto_keys()),
+        "direct_retention": _lire_retention_directs(),
     }
 
 
@@ -4969,6 +5140,10 @@ class Handler(serveweb.Handler):
                  "webhook_token": runtime.lire_jeton_webhook()})
             return
 
+        if route == "/api/direct-retention":
+            self.send_json(_lire_retention_directs())
+            return
+
         if route == "/api/sourdine":
             # Les caméras connues viennent du registre des clips ET du
             # dernier état de watch.py (fichier local, aucun appel réseau à
@@ -6033,6 +6208,18 @@ class Handler(serveweb.Handler):
 
         if route == "/api/suppression-auto":
             return self._post_suppression_auto(payload)
+
+        if route == "/api/direct-retention":
+            try:
+                cfg = _ecrire_retention_directs(payload)
+            except ValueError as error:
+                self.send_json({"error": str(error)}, 400)
+                return
+            if payload.get("apply_now"):
+                self.send_json(appliquer_retention_directs(self.paths, cfg))
+                return
+            self.send_json({"ok": True, **cfg})
+            return
 
         if route == "/api/stop":
             # --sans-relance pour que « restart » s'arrête sans revenir,
