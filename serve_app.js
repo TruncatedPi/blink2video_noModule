@@ -341,7 +341,7 @@ const I18N = {
     "camera.noclips": "aucun clip récupéré", "camera.clipssource": "clips : {v}",
     "camera.none": "—",
     "watch.live": "Voir en direct", "watch.retry": "Réessayer", "watch.stop": "Arrêter",
-    "watch.noh264": "Ce navigateur ne propose pas H.264 pour WebRTC. Vérifiez OpenH264 dans Firefox, ou choisissez MSE dans les réglages.",
+    "watch.repliMse": "MSE : ce navigateur ne lit pas cette caméra en WebRTC",
     "watch.waking": "Réveil de la caméra…", "watch.waking.seconds": "Réveil de la caméra… {s} s",
     "watch.waking.slow": "Réveil de la caméra… {s} s (une caméra sur batterie est plus lente)",
     "watch.reconnecting": "Reconnexion…",
@@ -377,6 +377,12 @@ const I18N = {
     "clips.per.page": "Clips par page", "clips.all": "Tous",
     "clips.page": "Page {page}/{pages} · {total} clips",
     "filtre.showHidden": "Afficher les caméras masquées",
+    "filtre.ia.search": "Description",
+    "filtre.ia.search.placeholder": "personne, voiture, chat…",
+    "filtre.ia.unusual": "Seulement les événements inhabituels",
+    "filtre.ia.actif": "recherche « {texte} »",
+    "filtre.ia.inhabituels": "inhabituels seulement",
+    "clip.ia.unusual": "Inhabituel",
     "reglages.tailleCartes": "Taille des vignettes",
     "reglages.tailleCartes.petites": "Petites", "reglages.tailleCartes.moyennes": "Moyennes",
     "reglages.tailleCartes.grandes": "Grandes", "reglages.tailleCartes.tres_grandes": "Très grandes",
@@ -669,7 +675,7 @@ const I18N = {
     "camera.noclips": "no clip retrieved", "camera.clipssource": "clips: {v}",
     "camera.none": "—",
     "watch.live": "View live", "watch.retry": "Retry", "watch.stop": "Stop",
-    "watch.noh264": "This browser does not offer H.264 for WebRTC. Check OpenH264 in Firefox, or select MSE in settings.",
+    "watch.repliMse": "MSE: this browser cannot play this camera over WebRTC",
     "watch.waking": "Waking the camera…", "watch.waking.seconds": "Waking the camera… {s} s",
     "watch.waking.slow": "Waking the camera… {s} s (a battery camera is slower)",
     "watch.reconnecting": "Reconnecting…",
@@ -705,6 +711,12 @@ const I18N = {
     "clips.per.page": "Clips per page", "clips.all": "All",
     "clips.page": "Page {page}/{pages} · {total} clips",
     "filtre.showHidden": "Show hidden cameras",
+    "filtre.ia.search": "Description",
+    "filtre.ia.search.placeholder": "person, car, cat…",
+    "filtre.ia.unusual": "Unusual events only",
+    "filtre.ia.actif": "search “{texte}”",
+    "filtre.ia.inhabituels": "unusual only",
+    "clip.ia.unusual": "Unusual",
     "reglages.tailleCartes": "Thumbnail size",
     "reglages.tailleCartes.petites": "Small", "reglages.tailleCartes.moyennes": "Medium",
     "reglages.tailleCartes.grandes": "Large", "reglages.tailleCartes.tres_grandes": "Extra large",
@@ -1026,7 +1038,7 @@ const I18N = {
     "watch.live": "Live ansehen",
     "watch.retry": "Erneut versuchen",
     "watch.stop": "Stopp",
-    "watch.noh264": "Dieser Browser bietet kein H.264 für WebRTC. Aktiviere OpenH264 in Firefox oder wähle MSE in den Einstellungen.",
+    "watch.repliMse": "MSE: Dieser Browser kann diese Kamera nicht über WebRTC abspielen",
     "watch.waking": "Kamera wird aufgeweckt…",
     "watch.waking.seconds": "Kamera wird aufgeweckt… {s} s",
     "watch.waking.slow": "Kamera wird aufgeweckt… {s} s (eine Batteriekamera ist langsamer)",
@@ -1073,6 +1085,12 @@ const I18N = {
     "clips.all": "Alle",
     "clips.page": "Seite {page}/{pages} · {total} Clips",
     "filtre.showHidden": "Ausgeblendete Kameras zeigen",
+    "filtre.ia.search": "Beschreibung",
+    "filtre.ia.search.placeholder": "Person, Auto, Katze…",
+    "filtre.ia.unusual": "Nur ungewöhnliche Ereignisse",
+    "filtre.ia.actif": "Suche „{texte}“",
+    "filtre.ia.inhabituels": "nur ungewöhnliche",
+    "clip.ia.unusual": "Ungewöhnlich",
     "reglages.tailleCartes": "Größe der Vorschaubilder",
     "reglages.tailleCartes.petites": "Klein",
     "reglages.tailleCartes.moyennes": "Mittel",
@@ -1512,11 +1530,33 @@ function fill(select, values, all) {
 // champ "kind" de chaque entrée décide laquelle des deux vues la montre.
 function visible() {
   const kindAttendu = $("view").value === "direct" ? "direct" : "clip";
+  const recherche = sansAccents($("iaRecherche").value.trim());
+  const inhabituels = $("iaInhabituels").checked;
   return data.clips.filter((c) =>
     c.kind === kindAttendu &&
     (!$("camera").value || c.camera === $("camera").value) &&
     !estMasquee(c.camera) &&
-    ($("showOut").checked || !c.excluded));
+    ($("showOut").checked || !c.excluded) &&
+    (!inhabituels || c.ai?.unusual === true) &&
+    (!recherche || texteIA(c).includes(recherche)));
+}
+
+// Description IA de Blink (issue #181) : la recherche ignore casse et
+// accents : « fahrrader » trouve « Fahrräder », « vehicule » trouve « Véhicule ».
+function sansAccents(texte) {
+  return texte.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+function texteIA(c) {
+  if (!c.ai) return "";
+  return sansAccents([c.ai.short, c.ai.full, ...(c.ai.detections || []), c.ai.unusual_description]
+    .filter(Boolean).join(" "));
+}
+
+// La section du filtre n'a d'objet que si Blink a décrit au moins un clip :
+// sans forfait IA, elle n'apparaît jamais.
+function aDesDescriptionsIA() {
+  return data.clips.some((c) => c.ai && (c.ai.short || c.ai.unusual === true));
 }
 
 function duration(seconds) {
@@ -1535,6 +1575,7 @@ function render() {
   // live) sur renderLive().
   const carteClips = kind === "clips" || kind === "direct";
   $("outLabel").hidden = !carteClips;
+  $("iaSection").hidden = !carteClips || !aDesDescriptionsIA();
   // Même périmètre que la caméra : Clips, Clips Directs, Journalières,
   // Hebdomadaires, Mensuelles s'y filtrent toutes, seul Direct (le live)
   // n'en a pas l'usage. La période, elle, vaut pour Clips et Clips Directs
@@ -2483,6 +2524,14 @@ async function connecterMse(name, video, signalGlobal, texteAttente, t0, reveilI
       if (!morceau.value || morceau.value.byteLength === 0) continue;
       await ajouterSegmentMse(sourceBuffer, morceau.value, signal);
       if (!lecture) {
+        // Avec le son, le tampon garde les instants de la caméra (mode
+        // « segments ») : il commence à 1,5 ou 2 s, et la lecture, restée à 0,
+        // attendait des images qui ne viendraient jamais (#191). Le dixième de
+        // seconde couvre Firefox, qui peut arrondir currentTime d'autant.
+        const recu = video.buffered;
+        if (recu.length && video.currentTime < recu.start(0)) {
+          video.currentTime = recu.start(0) + 0.1;
+        }
         // Le premier morceau est souvent seulement ftyp+moov. play() aide
         // l'autoplay, mais seul loadeddata/playing ci-dessus prouve qu'une
         // vraie image a été décodée.
@@ -2545,11 +2594,14 @@ async function connecterMse(name, video, signalGlobal, texteAttente, t0, reveilI
 // --- WebRTC : relais sans réencodage (blink_webrtc.py côté serveur) ---
 // Réglage de la page web depuis le 2026-09-03 (BACKLOG.md) : actif seulement
 // si system.webrtc est vrai (réglage "live_protocol" = "webrtc", et aiortc
-// installé côté serveur). Pas de repli automatique vers MSE si la
-// négociation échoue (retiré le 2026-09-03, sur demande explicite de
-// l'utilisateur) : le choix du protocole appartient au réglage, pas à une
-// substitution silencieuse - sinon le réglage devient trompeur, on croit
-// avoir WebRTC alors qu'on a parfois MSE sans le savoir. Boucle de reprise
+// installé côté serveur). Pas de repli automatique vers MSE sur un échec
+// ordinaire (retiré le 2026-09-03, sur demande explicite de l'utilisateur) :
+// le choix du protocole appartient au réglage, pas à une substitution
+// silencieuse - sinon le réglage devient trompeur, on croit avoir WebRTC
+// alors qu'on a parfois MSE sans le savoir. Seule exception, l'incompatibilité
+// définitive : Firefox n'annonce que H.264 Baseline, les Mini 2 envoient du
+// High (issue #183). Réessayer n'y changerait rien, le direct passe alors en
+// MSE et l'image le dit (WEBRTC_INCOMPATIBLES). Boucle de reprise
 // pour la négociation initiale (watchWebRTC()/tenterWebRTC() ci-dessous),
 // symétrique à celle de connecterMse() : un essai unique laissait "ça
 // bloque" à l'utilisateur des qu'une camera sur batterie mettait plus que
@@ -2562,6 +2614,9 @@ async function connecterMse(name, video, signalGlobal, texteAttente, t0, reveilI
 const WEBRTC_PC = {};
 const WEBRTC_ABORT = {};
 const WEBRTC_SESSION = {};
+// Caméras que ce navigateur ne sait pas lire en WebRTC, jusqu'au rechargement
+// de la page : le direct suivant s'ouvre en MSE sans réveil inutile.
+const WEBRTC_INCOMPATIBLES = new Set();
 const LIVE_PENDING = {};
 const LIVE_AUTO_STOP_TIMER = {};
 const WEBRTC_MAX_ECHECS = 5;
@@ -2632,7 +2687,7 @@ async function watchLive(name, enregistrer = false) {
     if (controller.signal.aborted || LIVE_PENDING[name] !== controller) return;
     // Ces fonctions installent leur contrôleur avant leur première attente :
     // la grille reste protégée quand LIVE_PENDING est retiré dans le finally.
-    return system && system.webrtc
+    return system && system.webrtc && !WEBRTC_INCOMPATIBLES.has(name)
       ? watchWebRTC(name, controller, t0, enregistrer) : watchMse(name, enregistrer);
   } catch (error) {
     if (budgetEcoule && LIVE_PENDING[name] === controller) failWatch(name, t("watch.noimage"));
@@ -2692,6 +2747,7 @@ async function watchWebRTC(name, controller = new AbortController(), t0 = perfor
   let echecs = 0;
   let essais = 0;
   let derniereErreur = null;
+  let repliMse = false;
   try {
     while (echecs < WEBRTC_MAX_ECHECS
            && (directContinu(name) || performance.now() - t0 < WEBRTC_BUDGET_TOTAL_MS)) {
@@ -2714,7 +2770,14 @@ async function watchWebRTC(name, controller = new AbortController(), t0 = perfor
           break;
         }
         derniereErreur = error;
-        if (error.webrtcIncompatible || (error.webrtcLecture && !directContinu(name))) break;
+        if (error.webrtcIncompatible) {
+          WEBRTC_INCOMPATIBLES.add(name);
+          // Le module sert encore la tentative refusée : MSE attend sa libération.
+          await attendreModuleLibre(controller.signal).catch(() => {});
+          repliMse = !controller.signal.aborted;
+          break;
+        }
+        if (error.webrtcLecture && !directContinu(name)) break;
         // Un autre onglet ou un téléchargement peut occuper le module.
         // Seul le budget global borne ce cas, sans épuiser les essais caméra.
         if (error.webrtcLecture) echecs = 0;
@@ -2739,6 +2802,10 @@ async function watchWebRTC(name, controller = new AbortController(), t0 = perfor
   }
   if (controller.signal.aborted && !budgetEcoule) return;
   if (hint) hint.remove();
+  if (repliMse) {
+    if (box.isConnected) return watchMse(name, enregistrer);
+    return;
+  }
   if (lecture && (!derniereErreur || budgetEcoule)) {
     if (box.isConnected) box.innerHTML = repos(name, t("watch.live"));
   } else {
@@ -2747,10 +2814,18 @@ async function watchWebRTC(name, controller = new AbortController(), t0 = perfor
   }
 }
 
+function erreurWebrtcIncompatible(message = t("watch.repliMse")) {
+  const error = new Error(message);
+  error.webrtcIncompatible = true;
+  return error;
+}
+
 // Garder la tentative jusqu'à la fin du flux permet un nettoyage identique
 // après erreur ICE, absence d'image, annulation pendant l'offre ou lecture.
 async function tenterWebRTC(name, video, signal, essai, surLecture = () => {}, enregistrer = false) {
   if (signal.aborted) throw erreurAnnulationMse();
+  // Absente de certains navigateurs (r3dfox).
+  if (typeof RTCPeerConnection === "undefined") throw erreurWebrtcIncompatible();
   const sessionId = nouvelIdentifiantDirect();
   const controller = new AbortController();
   // Navigateur et serveur sur le même réseau local (c'est tout l'usage de
@@ -2846,9 +2921,7 @@ async function tenterWebRTC(name, video, signal, essai, surLecture = () => {}, e
     // Vérifier l'offre réelle avant de réveiller la caméra. La présence
     // de RTCPeerConnection seule ne garantit pas le décodeur H.264.
     if (!/^a=rtpmap:\d+ H264\/90000\s*$/im.test(offre.sdp || "")) {
-      const error = new Error(t("watch.noh264"));
-      error.webrtcIncompatible = true;
-      throw error;
+      throw erreurWebrtcIncompatible();
     }
     await operationOuAbandon(() => pc.setLocalDescription(offre), controller.signal);
     const reponse = await operationOuAbandon(() => fetch(`/live-webrtc/${encodeURIComponent(name)}`, {
@@ -2861,6 +2934,7 @@ async function tenterWebRTC(name, video, signal, essai, surLecture = () => {}, e
       signal: controller.signal,
     }), controller.signal);
     const info = await operationOuAbandon(() => lireJSON(reponse), controller.signal);
+    if (info.incompatible) throw erreurWebrtcIncompatible(info.error);
     if (!reponse.ok) {
       const error = new Error(info.error || `HTTP ${reponse.status}`);
       error.status = reponse.status;
@@ -2915,7 +2989,9 @@ async function watchMse(name, enregistrer = false) {
              data-action="stop-live" data-name="${h(name)}">${h(t("watch.stop"))}</button>
      ${recordBtn(name)}
      ${audioBtn(name)}
-     ${expandBtn(name)}`;
+     ${expandBtn(name)}
+     ${system && system.webrtc && WEBRTC_INCOMPATIBLES.has(name)
+    ? `<p class="repliMse" data-i18n="watch.repliMse">${h(t("watch.repliMse"))}</p>` : ""}`;
   const video = box.querySelector("video");
   preparerAudioVideo(video);
   const t0 = performance.now();
@@ -4027,9 +4103,14 @@ function renderClips() {
   // À côté du résumé du filtre plutôt que dans la liste : un texte qui décrit
   // ce qui est affiché reste avec le reste de ce qui décrit le filtre, pas
   // mélangé aux résultats eux-mêmes qui défilent.
-  $("filtreCompte").textContent = data.filtered
-    ? tf("clips.window", { m: genre.length, total: data.total_known[kindAttendu] })
-    : "";
+  // Une recherche dans les descriptions se rappelle ici aussi : le panneau
+  // fermé, elle expliquerait sinon une liste vide sans rien en dire.
+  const recherche = $("iaRecherche").value.trim();
+  $("filtreCompte").textContent = [
+    data.filtered ? tf("clips.window", { m: genre.length, total: data.total_known[kindAttendu] }) : "",
+    recherche ? tf("filtre.ia.actif", { texte: recherche }) : "",
+    $("iaInhabituels").checked ? t("filtre.ia.inhabituels") : "",
+  ].filter(Boolean).join(" · ");
 
   const barreRetention = (kindAttendu === "direct" && typeof barreRetentionDirects === "function")
     ? barreRetentionDirects()
@@ -4346,7 +4427,12 @@ function card(c) {
   // (serve.py) route chacun vers sa propre racine disque, mêmes routes
   // /media|thumb/<kind>/<identity> pour les deux (2026-09-04, même
   // présentation demandée pour les enregistrements du direct).
-  return `<div class="card ${c.excluded ? "out" : ""}">
+  const inhabituel = c.ai?.unusual === true;
+  const ia = c.ai && (c.ai.short || inhabituel)
+    ? `<div class="ia" title="${h([c.ai.full, inhabituel ? c.ai.unusual_description : ""].filter(Boolean).join("\n"))}">${
+        inhabituel ? `<span class="inhabituel">${h(t("clip.ia.unusual"))}</span>` : ""}${h(c.ai.short || "")}</div>`
+    : "";
+  return `<div class="card ${c.excluded ? "out" : ""} ${inhabituel ? "inhabituel" : ""}">
     <div class="clip-player" tabindex="0" aria-label="${h(ligne)}"
          data-poster="${h(avecJeton(`/thumb/${c.kind}/${encodeURI(c.identity)}`))}"
          data-src="${h(avecJeton(`/media/${c.kind}/${encodeURI(c.identity)}`))}"></div>
@@ -4364,6 +4450,7 @@ function card(c) {
         ${h(t("clip.deleteSource"))}
       </label>`}
     </div>
+    ${ia}
   </div>`;
 }
 
@@ -4789,6 +4876,10 @@ $("refresh").onclick = async () => {
 };
 
 $("showOut").onchange = () => { pageClips = 0; render(); };
+// Effet immédiat, comme « Voir les clips écartés » : la liste se resserre
+// pendant la frappe, sans passer par « Filtrer » (issue #181).
+$("iaRecherche").oninput = () => { pageClips = 0; render(); };
+$("iaInhabituels").onchange = () => { pageClips = 0; render(); };
 $("showHidden").onchange = () => {
   montrerMasquees = $("showHidden").checked;
   pageClips = 0;

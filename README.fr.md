@@ -198,11 +198,14 @@ système.
 |---|---|---|
 | Windows 10/11, x86-64 | `blink2video-windows-x86_64.zip` | `blink2video.exe` depuis un terminal |
 | Linux x86-64, glibc 2.35+ (Ubuntu 22.04+, Debian 12+) | `blink2video-linux-x86_64.tar.gz` | `chmod +x blink2video`, puis `./blink2video` |
-| macOS 12+, Apple Silicon | `blink2video-macos-arm64.zip` | `xattr -dr com.apple.quarantine blink2video`, puis `./blink2video` |
+| macOS 12+, Apple Silicon | `blink2video-macos-arm64.zip` | `xattr -dr com.apple.quarantine blink2video` sur le dossier décompressé, puis `cd blink2video` et `./blink2video` |
 
 Les archives embarquent WebRTC, le protocole par défaut du direct. Sous macOS,
 ses bibliothèques exigent macOS 14 ou plus : sous macOS 12 et 13, blink2video
-démarre normalement et le direct retombe sur MSE.
+démarre normalement et le direct retombe sur MSE. Il en va de même, avec une
+mention sur l'image, quand le navigateur ne sait pas lire en WebRTC le H.264 de la
+caméra : Firefox avec une Mini 2, par exemple. Edge et Chrome gardent WebRTC,
+plus rapide.
 
 Windows 7 SP1 x64 dispose d'une [édition legacy séparée](WINDOWS7.md), publiée
 aux côtés de chaque [release](https://github.com/nico579/blink2video/releases/latest).
@@ -222,6 +225,11 @@ téléchargé avant cette validation.
 La surveillance, le rapatriement des clips et l'assemblage démarrent alors,
 chacun à son rythme, et les clips apparaissent au fur et à mesure. Ce parcours
 n'est pas répété lorsque le dossier des vidéos est changé.
+
+Blink peut alors vous signaler par e-mail la connexion d'un nouvel appareil, un
+« iPhone 15 Pro » : c'est blink2video, dont la bibliothèque se présente à Blink
+comme son application sur ce téléphone. Si l'e-mail ne correspond à aucune connexion
+de votre part, changez votre mot de passe Blink.
 
 Si l'onglet ne s'est pas ouvert, ou que vous l'avez fermé, `blink2video open`
 le rouvre.
@@ -256,10 +264,14 @@ votre machine.
 
 Le binaire publié n'est ni signé ni notarisé : sous macOS, Gatekeeper refuse le
 premier lancement d'une archive téléchargée par un navigateur, d'où le `xattr`
-du tableau. Un clic droit puis « Ouvrir » fait la même chose. Si le message
-est « Apple n'a pas pu vérifier [...] logiciel malveillant », c'est ce contrôle,
-pas une détection réelle de malware : ça signifie juste qu'aucun compte
-développeur Apple (99 $/an) n'a signé le binaire.
+du tableau. Il doit viser tout le dossier décompressé, pas seulement le
+programme : la quarantaine est posée sur chaque fichier, y compris ceux de
+`_internal`. Si le message est « Apple n'a pas pu vérifier [...] logiciel
+malveillant » ou « Python.framework est endommagé », c'est ce contrôle, pas une
+détection réelle de malware ni un téléchargement abîmé : ça signifie juste
+qu'aucun compte développeur Apple (99 $/an) n'a signé le binaire. Depuis
+macOS 15 Sequoia, le clic droit puis « Ouvrir » ne suffit plus à passer
+outre : utiliser la commande `xattr`.
 
 </details>
 
@@ -548,6 +560,17 @@ avec un petit corps JSON (`{"camera": "...", "chemin": "...", "type":
 "clip"}` ou `"snapshot"`) vers une URL réglée dans Réglages, une fois qu'un
 clip ou une photo a vraiment fini d'être téléchargé ou enregistré, jamais en
 cours de route. URL vide (par défaut) désactive complètement la fonction.
+
+Le corps porte aussi une clé `ai`. Avec un forfait Blink qui inclut
+l'analyse par IA, elle reprend ce que Blink dit du clip : `short` et `full`
+(la description, dans la langue de la page), `detections` (les objets
+reconnus, par exemple `["person"]`), `unusual` (`true` quand Blink juge
+l'événement inhabituel) et `unusual_description`. Sans ce forfait, pour une
+photo ou pour un clip de la clé USB, elle vaut `null`. Il arrive que Blink
+rédige la description après avoir publié le clip : la notification part alors
+avec `null`, et la description apparaît plus tard dans la page, sous la
+vignette, où le panneau Filtre permet de la chercher et de ne garder que les
+événements inhabituels.
 
 Au mieux, sans nouvelle tentative : une notification manquée, une URL mal
 tapée, ou le point d'arrivée momentanément indisponible n'interrompent ni ne

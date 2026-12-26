@@ -60,7 +60,7 @@ class TestsIdentitesInstances(unittest.TestCase):
         donnees.update(enfants=[pid], travailleurs=[333], identites={
             "111": "creation-111", str(pid): "creation-enfant", "333": "ffmpeg"})
         fiche.write_text(json.dumps(donnees), encoding="utf-8")
-        with mock.patch.object(runtime, "identite_processus", side_effect=lambda p: {
+        with mock.patch.object(runtime, "identite_processus", side_effect=lambda p, _attendue=None: {
                 111: "creation-111", pid: "creation-enfant", 333: "ffmpeg"}.get(p)), \
              mock.patch.object(runtime, "inscrire_instance") as inscrire:
             self.assertEqual(runtime.assurer_instance([["serve"]]), fiche)

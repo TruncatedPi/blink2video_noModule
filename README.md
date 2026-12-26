@@ -179,11 +179,13 @@ unpack it. ffmpeg travels inside the bundle; nothing is installed system-wide.
 |---|---|---|
 | Windows 10/11, x86-64 | `blink2video-windows-x86_64.zip` | `blink2video.exe` from a terminal |
 | Linux x86-64, glibc 2.35+ (Ubuntu 22.04+, Debian 12+) | `blink2video-linux-x86_64.tar.gz` | `chmod +x blink2video`, then `./blink2video` |
-| macOS 12+, Apple Silicon | `blink2video-macos-arm64.zip` | `xattr -dr com.apple.quarantine blink2video`, then `./blink2video` |
+| macOS 12+, Apple Silicon | `blink2video-macos-arm64.zip` | `xattr -dr com.apple.quarantine blink2video` on the unzipped folder, then `cd blink2video` and `./blink2video` |
 
 The archives embed WebRTC, the default live view protocol. On macOS the WebRTC
 libraries need macOS 14 or later: on macOS 12 and 13 blink2video starts
-normally and the live view falls back to MSE.
+normally and the live view falls back to MSE. The same happens, with a note on
+the picture, when the browser cannot play the camera's H.264 over WebRTC: Firefox
+with a Mini 2, for example. Edge or Chrome keep the faster WebRTC.
 
 Windows 7 SP1 x64 has a [separate legacy build](WINDOWS7.en.md), published
 alongside every [release](https://github.com/nico579/blink2video/releases/latest).
@@ -201,6 +203,10 @@ before that confirmation.
 Monitoring, clip downloading and video assembly then start at their own pace,
 and clips appear as they come in. This first-run flow is not repeated when the
 videos folder is changed.
+
+Blink may then email you that a new device, an "iPhone 15 Pro", has signed in: that
+is blink2video, whose Blink library presents itself as the Blink app on that phone.
+If the email doesn't match a sign-in you made yourself, change your Blink password.
 
 If the tab didn't open, or you closed it, `blink2video open` brings it back.
 
@@ -232,10 +238,13 @@ machine.
 
 The published binary is neither signed nor notarized: on macOS, Gatekeeper
 refuses the first run of an archive downloaded through a browser, hence the
-`xattr` in the table. Right-click then "Open" does the same. If you see
-"Apple could not verify [...] is free of malware", that's this check, not an
-actual malware detection: it just means no $99/year Apple developer account
-signed the binary.
+`xattr` in the table. It must target the whole unzipped folder, not just the
+program: the quarantine flag sits on every file, including those in `_internal`.
+If you see "Apple could not verify [...] is free of malware", or
+"Python.framework is damaged", that's this check, not an actual malware
+detection or a broken download: it just means no $99/year Apple developer
+account signed the binary. Right-click then "Open" no longer gets around it
+since macOS 15 Sequoia, so use the `xattr` command.
 
 </details>
 
@@ -505,6 +514,16 @@ small JSON body (`{"camera": "...", "chemin": "...", "type": "clip"}` or
 `"snapshot"`) to a URL you set under Settings, once a clip or picture has
 actually finished downloading or saving, never mid-transfer. Empty URL
 (the default) disables it entirely.
+
+The body also carries an `ai` key. With a Blink plan that includes AI
+analysis, it holds what Blink says about the clip: `short` and `full` (the
+description, in the page's language), `detections` (the recognised objects,
+for example `["person"]`), `unusual` (`true` when Blink considers the event
+unusual) and `unusual_description`. Without such a plan, for a picture or
+for a clip from the USB stick, it is `null`. Blink sometimes writes the
+description after publishing the clip: the notification then goes out with
+`null`, and the description shows up later on the page, under the thumbnail,
+where the Filter panel lets you search it and keep only unusual events.
 
 Best-effort, no retry: a dropped notification, a typo'd URL, or the
 receiving endpoint being briefly down never holds up or fails the download

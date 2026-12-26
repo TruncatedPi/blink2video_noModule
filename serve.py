@@ -1990,6 +1990,8 @@ def collect(paths: dict, timezone: ZoneInfo, ffmpeg: str = "",
                                              str(entry.get("source"))),
             "sourceDeleted": bool(entry.get("source_deleted")),
             "duration": float(seconds or 0.0),
+            # Description IA de Blink (issue #181), absente sans forfait IA.
+            "ai": entry.get("ai") if isinstance(entry.get("ai"), dict) else None,
         })
 
     if duration_cache is not None:
@@ -4485,6 +4487,9 @@ class Handler(serveweb.Handler):
             message = msg("tentative_annulee") if isinstance(error, concurrent.futures.CancelledError) else (
                 str(error) if isinstance(error, RuntimeError) else f"{type(error).__name__}: {error}"
             )
+            reponse = {"error": message}
+            if isinstance(error, blink_webrtc.H264Incompatible):
+                reponse["incompatible"] = True
             _memoriser_erreur_direct(name, message, 503)
             journal(msg("echec_webrtc", message=message))
             try:
@@ -4492,7 +4497,7 @@ class Handler(serveweb.Handler):
             except Exception as error:
                 journal(f"nettoyage encore en cours, {type(error).__name__}: {error}")
             try:
-                self.send_json({"error": message}, 503)
+                self.send_json(reponse, 503)
             except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
                 pass
             return
@@ -6792,6 +6797,16 @@ __CSS__
   <label id="hiddenLabel" hidden>
     <input type="checkbox" id="showHidden"> <span data-i18n="filtre.showHidden">Afficher les caméras masquées</span>
   </label>
+  <div id="iaSection" hidden>
+    <div class="champCadence">
+      <label for="iaRecherche" data-i18n="filtre.ia.search">Description</label>
+      <input type="search" id="iaRecherche" data-i18n-placeholder="filtre.ia.search.placeholder"
+             placeholder="personne, voiture, chat…">
+    </div>
+    <label>
+      <input type="checkbox" id="iaInhabituels"> <span data-i18n="filtre.ia.unusual">Seulement les événements inhabituels</span>
+    </label>
+  </div>
   <div id="periodeSection">
     <p class="sub tiny" data-i18n="range.title">Période</p>
     <div class="presets">

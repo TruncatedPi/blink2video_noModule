@@ -208,6 +208,9 @@ LIBELLES = {
         "sync_suppression_echec":
             "    ! Échec de la suppression sur le Sync Module (clip conservé là-bas).",
         "usb_echec_final": "    Échec du téléchargement.",
+        "usb_detail_occupe": "module occupé",
+        "usb_abandonnes": "  {n} clip(s) USB abîmé(s), refusé(s) {essais} fois à l'identique : plus redemandé(s) avant le prochain démarrage.",
+        "journal_abandon_usb": "abandon  usb : {nom}, reçu {essais} fois à l'identique et refusé, plus redemandé avant le prochain démarrage",
         "usb_termine":
             "  Terminé : {downloaded} téléchargé(s), {skipped} déjà présent(s), "
             "{failed} échec(s).",
@@ -274,6 +277,9 @@ LIBELLES = {
         "sync_suppression_echec":
             "    ! Failed to delete from the Sync Module (clip kept there).",
         "usb_echec_final": "    Download failed.",
+        "usb_detail_occupe": "module busy",
+        "usb_abandonnes": "  {n} damaged USB clip(s), refused {essais} times with identical content: not requested again until the next start.",
+        "journal_abandon_usb": "given up  usb: {nom}, received {essais} times with identical content and refused, not requested again until the next start",
         "usb_termine":
             "  Done: {downloaded} downloaded, {skipped} already present, "
             "{failed} failed.",
@@ -321,6 +327,9 @@ LIBELLES = {
         "sync_supprime_auto": "    Aus dem Sync-Modul gelöscht (Kamera auf automatisches Löschen eingestellt).",
         "sync_suppression_echec": "    ! Löschen aus dem Sync-Modul fehlgeschlagen (Clip dort behalten).",
         "usb_echec_final": "    Download fehlgeschlagen.",
+        "usb_detail_occupe": "Modul beschäftigt",
+        "usb_abandonnes": "  {n} beschädigte(r) USB-Clip(s), {essais} Mal mit identischem Inhalt abgelehnt: bis zum nächsten Start nicht mehr angefordert.",
+        "journal_abandon_usb": "aufgegeben  usb: {nom}, {essais} Mal mit identischem Inhalt empfangen und abgelehnt, bis zum nächsten Start nicht mehr angefordert",
         "usb_termine": "  Fertig: {downloaded} heruntergeladen, {skipped} bereits vorhanden, {failed} fehlgeschlagen.",
         "nouveaux_clips": "\nNeue Clips: {n}",
         "notif_corps_singulier": "{n} neuer Clip heruntergeladen. Zum Öffnen klicken.",
@@ -468,17 +477,48 @@ def _signaler_echec_acquisition(etape: str, erreur=None) -> None:
         pass
 
 
-def _signaler_raison_validation(chemin: Path) -> None:
+def _signaler_raison_validation(chemin: Path) -> str:
     """Dit POURQUOI la validation d'un clip a échoué (issue #49).
 
     Sans cela, « étape=validation » ne distingue pas un fichier tronqué d'une
     sonde absente ou d'une ligne que ffprobe refuse. La raison est nettoyée de
     tout chemin et nom de clip (voir merge_daily.raison_refus_mp4) : ce
-    journal finit collé dans des issues publiques."""
+    journal finit collé dans des issues publiques. Rend cette raison, pour
+    telechargements.log."""
+    raison = msg("mp4_tronque")
     try:
-        print(msg("usb_echec_raison", raison=md.raison_refus_mp4(chemin)), flush=True)
+        raison = md.raison_refus_mp4(chemin)
+        print(msg("usb_echec_raison", raison=raison), flush=True)
     except Exception:
         pass
+    return raison
+
+
+# Un clip abîmé sur la clé du module l'est pour toujours : au troisième
+# exemplaire identique refusé, on cesse de le redemander. Vu en décembre 2026 :
+# un clip d'une seule image illisible, remonté toutes les dix minutes pendant
+# des jours. En mémoire seulement, jamais au registre : un démarrage, donc une
+# mise à jour, redonne sa chance à un clip qu'une version trop sévère aurait
+# refusé à tort (issue #49).
+MAX_REFUS_IDENTIQUES = 3
+_REFUS_USB: dict = {}
+
+
+def _noter_refus_usb(cle: str, empreinte) -> bool:
+    """Compte un refus de contenu ; vrai quand le clip vient d'être abandonné.
+
+    ``empreinte`` vaut None quand l'échec ne dit rien du clip lui-même. Un
+    contenu différent du précédent repart de un : c'était le transfert."""
+    if empreinte is None:
+        return False
+    connue, nombre = _REFUS_USB.get(cle, (None, 0))
+    nombre = nombre + 1 if connue == empreinte else 1
+    _REFUS_USB[cle] = (empreinte, nombre)
+    return nombre == MAX_REFUS_IDENTIQUES
+
+
+def _usb_abandonne(cle: str) -> bool:
+    return _REFUS_USB.get(cle, (None, 0))[1] >= MAX_REFUS_IDENTIQUES
 
 
 # Attentes avant de redemander la remontée d'un clip USB refusée par un module
@@ -506,7 +546,11 @@ async def download_clip(blink: Blink, clip, target: Path, overwrite: bool) -> st
     """Prépare puis télécharge un clip, sans jamais le supprimer du hub.
 
     La suppression éventuelle (issue GitHub #1) est décidée par l'appelant,
-    après coup : voir un_passage() et runtime.lire_suppression_auto()."""
+    après coup : voir un_passage() et runtime.lire_suppression_auto().
+
+    Un échec laisse sur le clip ``download_issue``, (étape, détail), comme le
+    chemin cloud, et ``empreinte_refusee`` si le contenu reçu est en cause."""
+    clip.download_issue = clip.empreinte_refusee = None
     # Un fichier non inscrit trouvé au chemin attendu doit subir la même
     # validation approfondie qu'un nouveau transfert avant d'être adopté.
     etape = "local"
@@ -520,6 +564,7 @@ async def download_clip(blink: Blink, clip, target: Path, overwrite: bool) -> st
         partial = target.with_suffix(target.suffix + ".part")
         partial.unlink(missing_ok=True)
     except Exception as error:
+        clip.download_issue = (etape, type(error).__name__)
         _signaler_echec_acquisition(etape, error)
         raise
 
@@ -534,30 +579,39 @@ async def download_clip(blink: Blink, clip, target: Path, overwrite: bool) -> st
             await asyncio.sleep(delai)
             prepared = await clip.prepare_download(blink)
         if not prepared or _reponse_module_occupe(prepared):
+            clip.download_issue = (etape, msg("usb_detail_occupe") if prepared
+                                   else blink_models.msg("contenu_indisponible"))
             _signaler_echec_acquisition(etape)
             return "failed"
         etape = "transfer"
         if not await clip.download_video(blink, str(partial)):
+            clip.download_issue = (etape, blink_models.msg("contenu_indisponible"))
             _signaler_echec_acquisition(etape)
             return "failed"
         etape = "validation"
         # La sonde parcourt les paquets du .part avant son renommage : un
         # ftyp/moov intact ne suffit pas si mdat a été écourté en transit.
         if not partial.exists() or not md.valid_mp4_complet(partial):
+            clip.download_issue = (etape, blink_models.msg("contenu_indisponible"))
             _signaler_echec_acquisition(etape)
             if partial.exists():
-                _signaler_raison_validation(partial)
+                raison = _signaler_raison_validation(partial)
+                clip.download_issue = (etape, raison)
+                if md.refus_du_contenu(partial, raison):
+                    clip.empreinte_refusee = blink_registre._empreinte_fichier(partial)
             return "failed"
         etape = "local"
         partial.replace(target)
         return "downloaded"
     except Exception as error:
+        clip.download_issue = (etape, type(error).__name__)
         _signaler_echec_acquisition(etape, error)
         raise
     finally:
         try:
             partial.unlink(missing_ok=True)
         except Exception as error:
+            clip.download_issue = ("local", type(error).__name__)
             _signaler_echec_acquisition("local", error)
             raise
 
@@ -633,6 +687,20 @@ async def _migrer_inventaire_v4(blink: Blink, output: Path, state: dict,
     return en_attente
 
 
+def _completer_descriptions_ia(output: Path, state: dict, couples: list) -> None:
+    """Note la description IA des clips déjà acquis qui n'en avaient pas.
+
+    Blink peut rédiger le texte après avoir publié le clip (issue #181) : le
+    clip est alors téléchargé sans, et c'est l'inventaire suivant qui le
+    rattrape. Une seule écriture du registre, et aucune si rien n'a changé."""
+    modifie = False
+    for entree, clip in couples:
+        if isinstance(entree, dict):
+            modifie |= blink_registre.completer_description_ia(entree, clip)
+    if modifie:
+        blink_registre.save_download_state(output, state)
+
+
 async def _inventorier_cloud(blink: Blink, args, output: Path,
                              state: dict, modules: list) -> _PlanCloud:
     """Construit le plan cloud sans commencer le moindre transfert."""
@@ -701,6 +769,7 @@ async def _inventorier_cloud(blink: Blink, args, output: Path,
     ignores_exclus = len(clips) - len(clips_autorises)
     if args.overwrite:
         inedits, doublons, consommees = clips_autorises, [], set()
+        paires = []
     else:
         inedits, doublons, paires = blink_models.rapprocher_paires(
             connus, clips_autorises, compatibles=meme_evenement,
@@ -708,6 +777,12 @@ async def _inventorier_cloud(blink: Blink, args, output: Path,
         # Chaque entrée associée par le plan l'est une fois pour toutes :
         # la revalidation ne la réattribue pas à un clip voisin.
         consommees = {acquises[indice][0] for indice, _ in paires}
+    if args.command == "download":
+        _completer_descriptions_ia(output, state, [
+            (acquises[i][1], clips_autorises[j]) for i, j in paires
+        ] + [
+            (state["clips"].get(alias[str(c.id)]), c) for c in par_alias
+        ])
     deja = len(doublons) + len(par_alias)
     print(msg("cloud_inventaire_resume", total=len(tous_les_clips), doublons=deja,
               inedits=len(inedits)))
@@ -1008,7 +1083,9 @@ async def _telecharger_cloud(blink: Blink, args, output: Path, state: dict,
                     downloaded += 1
                     resultat = "downloaded"
                     _journaliser_telechargement("cloud", target, output)
-                    runtime.notifier_nouveau_media(clip.name, target, "clip")
+                    runtime.notifier_nouveau_media(
+                        clip.name, target, "clip",
+                        ai=blink_models.description_ia(clip))
                     if _suppression_auto_autorisee(sync, clip):
                         if await clip.delete_video(blink):
                             print(msg("cloud_supprime_auto"))
@@ -1310,7 +1387,7 @@ async def un_passage(blink: Blink, args, modules: list) -> int:
         blink_models.print_clip_summary(clips)
         print(msg("destination", output=output))
         pending = []
-        adopted = 0
+        adopted = abandonnes = 0
         index_registre = blink_registre._index_registre(state)
         correspondances = blink_registre._apparier_registre(
             state, sync, clips, index_registre,
@@ -1340,10 +1417,16 @@ async def un_passage(blink: Blink, args, modules: list) -> int:
                 )
                 adopted += 1
                 continue
+            if (_usb_abandonne(blink_registre.state_key(sync, clip))
+                    and not args.overwrite):
+                abandonnes += 1
+                continue
             pending.append(clip)
 
         blink_registre.save_download_state(output, state)
-        deja = len(clips) - len(pending)
+        deja = len(clips) - len(pending) - abandonnes
+        if abandonnes:
+            print(msg("usb_abandonnes", n=abandonnes, essais=MAX_REFUS_IDENTIQUES))
         print(msg("incremental", nouveaux=len(pending), deja=deja))
         if pending:
             _journaliser_inventaire("usb", len(state["clips"]), len(pending), deja)
@@ -1402,6 +1485,8 @@ async def un_passage(blink: Blink, args, modules: list) -> int:
         print(msg("stockage_local_titre", nom=plan.nom))
         downloaded = skipped = failed = echecs_sans_repli = 0
         a_supprimer = []
+        echecs = {}
+        abandons = []
         try:
             with hub_lock(plan.nom):
                 for job in plan.jobs:
@@ -1446,6 +1531,14 @@ async def un_passage(blink: Blink, args, modules: list) -> int:
                         if job.cloud is None:
                             echecs_sans_repli += 1
                         print(msg("usb_echec_final"))
+                        motif = getattr(clip, "download_issue", None) or (
+                            blink_models.msg("cat_media"),
+                            blink_models.msg("contenu_indisponible"))
+                        echecs.setdefault(motif, [0, target.name])[0] += 1
+                        if _noter_refus_usb(
+                                blink_registre.state_key(plan.sync, clip),
+                                getattr(clip, "empreinte_refusee", None)):
+                            abandons.append(target.name)
 
                     if resultat != "failed" or job.cloud is None:
                         job.done = True
@@ -1467,6 +1560,13 @@ async def un_passage(blink: Blink, args, modules: list) -> int:
                     job.done = True
                     progression.terminer()
 
+        _journaliser_echecs("usb", echecs)
+        for nom in abandons:
+            moment = dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            runtime.ajouter_ligne(
+                JOURNAL_TELECHARGEMENTS,
+                f"{moment}  " + msg("journal_abandon_usb", nom=nom,
+                                    essais=MAX_REFUS_IDENTIQUES))
         print(msg("usb_termine", downloaded=downloaded, skipped=skipped, failed=failed))
         # Un échec USB corrélé au cloud n'est pas encore définitif : le même job
         # sera tenté juste après par cette seconde source. Seul l'échec du repli
