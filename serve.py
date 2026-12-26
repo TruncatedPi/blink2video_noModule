@@ -123,6 +123,8 @@ LIBELLES = {
         "armement_non_confirme": "Blink n'a pas confirmé l'armement de la caméra.",
         "session_occupee": "La session Blink est occupée.",
         "session_absente_expiree": "Session Blink absente ou expirée. Reconnectez-vous depuis le bouton Actualiser.",
+        "surveillance_evenements_echec": "surveillance des événements en erreur : {erreur}",
+        "surveillance_evenements_retablie": "surveillance des événements rétablie",
         "camera_id_duplique": "Identifiant de caméra dupliqué dans le compte Blink.",
         "camera_nom_ambigu": "Nom de caméra ambigu : {identite}. Utilisez son identifiant stable.",
         "camera_inconnue_id": "Caméra inconnue : {identite}",
@@ -288,6 +290,8 @@ LIBELLES = {
         "armement_non_confirme": "Blink did not confirm that the camera was armed.",
         "session_occupee": "The Blink session is busy.",
         "session_absente_expiree": "No Blink session, or it has expired. Sign in again from the Refresh button.",
+        "surveillance_evenements_echec": "event monitor error: {erreur}",
+        "surveillance_evenements_retablie": "event monitor recovered",
         "camera_id_duplique": "Duplicate camera identifier in the Blink account.",
         "camera_nom_ambigu": "Ambiguous camera name: {identite}. Use its stable identifier.",
         "camera_inconnue_id": "Unknown camera: {identite}",
@@ -437,6 +441,8 @@ LIBELLES = {
         "armement_non_confirme": "Blink hat das Scharfschalten der Kamera nicht bestätigt.",
         "session_occupee": "Die Blink-Sitzung ist beschäftigt.",
         "session_absente_expiree": "Keine Blink-Sitzung, oder sie ist abgelaufen. Bitte über die Schaltfläche Aktualisieren erneut anmelden.",
+        "surveillance_evenements_echec": "Fehler bei der Ereignisüberwachung: {erreur}",
+        "surveillance_evenements_retablie": "Ereignisüberwachung wiederhergestellt",
         "camera_id_duplique": "Doppelte Kamerakennung im Blink-Konto.",
         "camera_nom_ambigu": "Mehrdeutiger Kameraname: {identite}. Bitte die feste Kennung verwenden.",
         "camera_inconnue_id": "Unbekannte Kamera: {identite}",
@@ -942,6 +948,7 @@ def _doorbell_monitor_loop() -> None:
     (Polls and publishes explicit doorbell events in the background, independently of Live View.)
     """
     global DOORBELL_MONITOR_ERROR
+    derniere_erreur_journalisee = ""
     while not DOORBELL_MONITOR_STOP.is_set():
         reglages = runtime.lire_reglages()
         interval = max(2, int(reglages.get("doorbell_poll_interval_seconds", 30)))
@@ -951,9 +958,16 @@ def _doorbell_monitor_loop() -> None:
                 if DOORBELL_MONITOR_STOP.is_set():
                     break
                 DOORBELL_MONITOR_ERROR = ""
+                if derniere_erreur_journalisee:
+                    _journal_direct("sonnette", msg("surveillance_evenements_retablie"))
+                    derniere_erreur_journalisee = ""
                 _publier_evenements_sonnette(events, reglages)
             except Exception as error:
-                DOORBELL_MONITOR_ERROR = str(error)
+                detail = str(error).strip() or type(error).__name__
+                DOORBELL_MONITOR_ERROR = detail
+                if detail != derniere_erreur_journalisee:
+                    _journal_direct("sonnette", msg("surveillance_evenements_echec", erreur=detail))
+                    derniere_erreur_journalisee = detail
         DOORBELL_MONITOR_STOP.wait(interval)
 
 
@@ -2546,6 +2560,19 @@ async def _confirmer_armement_camera(blink, camera, reponse, armed: bool) -> Non
     camera.motion_enabled = bool(armed)
 
 
+def _est_erreur_auth(error: BaseException) -> bool:
+    """Indique si l'exception (ou sa chaîne cause/contexte) est une erreur d'auth Blink."""
+    auth_types = (blink_auth.UnauthorizedError, blink_auth.TokenRefreshFailed)
+    seen = set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, auth_types):
+            return True
+        current = current.__cause__ or current.__context__
+    return False
+
+
 class BlinkSession:
     """Session Blink partagée, vivant sur sa propre boucle asyncio.
 
@@ -2564,6 +2591,27 @@ class BlinkSession:
         self.session = None
         self.blink = None
         self.reprises = {}
+        self._auth_stat = None
+
+    @staticmethod
+    def _stat_fichier_auth() -> tuple[int, int] | None:
+        try:
+            st = blink_auth.CONFIG.stat()
+            return (st.st_mtime_ns, st.st_size)
+        except OSError:
+            return None
+
+    def _synchroniser_jetons_disque(self, force: bool = False) -> str:
+        if self.blink is None:
+            return "none"
+        signature = self._stat_fichier_auth()
+        if signature is None:
+            return "none"
+        if not force and signature == self._auth_stat:
+            return "unchanged"
+        status = blink_auth.sync_saved_tokens(self.blink, force=force)
+        self._auth_stat = signature
+        return status
 
     async def _reprendre_modules_vides(self, blink) -> None:
         """Relance l'initialisation d'un module resté sans caméra (#172).
@@ -2620,24 +2668,63 @@ class BlinkSession:
             loop = self._ensure_loop()
             finished = threading.Event()
 
+            async def ouvrir_session():
+                if self.session is not None:
+                    await self.session.close()
+                self.session = blink_auth.session_http()
+                try:
+                    self.blink = await blink_auth.connect_saved(self.session)
+                    if self.blink is None:
+                        raise RuntimeError(msg("session_absente_expiree"))
+                    self._auth_stat = self._stat_fichier_auth()
+                except BaseException:
+                    failed_session, self.session = self.session, None
+                    await failed_session.close()
+                    self.blink = None
+                    self._auth_stat = None
+                    raise
+
             async def run():
                 try:
+                    if self.blink is not None:
+                        if self._synchroniser_jetons_disque(force=False) == "reconnect":
+                            self.blink = None
+                            self._auth_stat = None
                     if self.blink is None:
-                        if self.session is not None:
-                            await self.session.close()
-                        self.session = blink_auth.session_http()
-                        try:
-                            self.blink = await blink_auth.connect_saved(self.session)
-                            if self.blink is None:
-                                raise RuntimeError(msg("session_absente_expiree"))
-                        except BaseException:
-                            failed_session, self.session = self.session, None
-                            await failed_session.close()
-                            raise
+                        await ouvrir_session()
                     if self.blink is None:
                         raise RuntimeError(msg("session_absente_expiree"))
                     await self._reprendre_modules_vides(self.blink)
-                    return await coroutine_factory(self.blink)
+                    try:
+                        result = await coroutine_factory(self.blink)
+                    except Exception as error:
+                        if not _est_erreur_auth(error):
+                            raise
+                        sync_status = self._synchroniser_jetons_disque(force=True)
+                        if sync_status == "updated":
+                            try:
+                                result = await coroutine_factory(self.blink)
+                            except Exception as retry_err:
+                                if _est_erreur_auth(retry_err):
+                                    self.blink = None
+                                    self._auth_stat = None
+                                    raise RuntimeError(msg("session_absente_expiree")) from retry_err
+                                raise
+                        else:
+                            self.blink = None
+                            self._auth_stat = None
+                            await ouvrir_session()
+                            await self._reprendre_modules_vides(self.blink)
+                            try:
+                                result = await coroutine_factory(self.blink)
+                            except Exception as retry_err:
+                                if _est_erreur_auth(retry_err):
+                                    self.blink = None
+                                    self._auth_stat = None
+                                    raise RuntimeError(msg("session_absente_expiree")) from retry_err
+                                raise
+                    self._auth_stat = self._stat_fichier_auth()
+                    return result
                 finally:
                     finished.set()
 
@@ -2669,6 +2756,7 @@ class BlinkSession:
         """Oublie la session courante : la prochaine demande se reconnectera."""
         with self.lock:
             self.blink = None
+            self._auth_stat = None
             if self.session is not None and self.loop is not None:
                 asyncio.run_coroutine_threadsafe(self.session.close(), self.loop)
             self.session = None

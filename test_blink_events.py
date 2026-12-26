@@ -84,3 +84,31 @@ class EventPollingTests(unittest.IsolatedAsyncioTestCase):
     async def test_deux_inventaires_invalides_remontent_erreur(self):
         with self.assertRaisesRegex(RuntimeError, "aucun inventaire"):
             await self.poll(None, None)
+
+    async def test_homescreen_unauthorized_remonte_erreur_auth(self):
+        blink = SimpleNamespace(
+            homescreen={"code": 101, "message": "Unauthorized Access"},
+            get_homescreen=mock.AsyncMock(),
+        )
+        with self.assertRaises(blink_events.UnauthorizedError):
+            await blink_events.poll(blink)
+
+    async def test_erreur_auth_sur_sync_ou_media_se_propage(self):
+        blink = SimpleNamespace(
+            homescreen={"doorbells": [DOORBELL]},
+            get_homescreen=mock.AsyncMock(),
+        )
+        with mock.patch.object(blink_events.api, "request_sync_events",
+                               new=mock.AsyncMock(side_effect=blink_events.UnauthorizedError())), \
+             mock.patch.object(blink_events, "request_event_media_v4",
+                               new=mock.AsyncMock(return_value=[])) as v4_mock:
+            with self.assertRaises(blink_events.UnauthorizedError):
+                await blink_events.poll(blink)
+            v4_mock.assert_not_awaited()
+
+        with mock.patch.object(blink_events.api, "request_sync_events",
+                               new=mock.AsyncMock(return_value={"event": []})), \
+             mock.patch.object(blink_events, "request_event_media_v4",
+                               new=mock.AsyncMock(side_effect=blink_events.UnauthorizedError())):
+            with self.assertRaises(blink_events.UnauthorizedError):
+                await blink_events.poll(blink)

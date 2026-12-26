@@ -40,6 +40,7 @@ def msg(cle: str, **valeurs) -> str:
 
 
 from blinkpy import api
+from blinkpy.auth import TokenRefreshFailed, UnauthorizedError
 
 
 RING_SOURCES = frozenset({"ring", "ding", "button", "button_press", "button_pressed",
@@ -183,7 +184,19 @@ async def request_event_media(blink, time: float, page: int) -> dict:
 
 async def poll(blink) -> list[dict]:
     await blink.get_homescreen()
-    home = getattr(blink, "homescreen", None) or {}
+    home = getattr(blink, "homescreen", None)
+    if not isinstance(home, dict):
+        raise RuntimeError(msg("aucun_inventaire"))
+    has_inventory = any(
+        k in home for k in ("doorbells", "cameras", "owls", "networks", "sync_modules")
+    )
+    if not has_inventory:
+        code = home.get("code")
+        message = str(home.get("message") or "").strip()
+        if code in (101, 401) or "unauthorized" in message.lower():
+            raise UnauthorizedError(message or "Unauthorized")
+        if message or code is not None:
+            raise RuntimeError(message or msg("aucun_inventaire"))
     doorbells = [db for db in (home.get("doorbells") or []) if isinstance(db, dict)]
     if not doorbells:
         return []
@@ -202,6 +215,8 @@ async def poll(blink) -> list[dict]:
                 event = normalize_event(entry, doorbells, network, now)
                 if event:
                     result[event["source_event_id"]] = event
+        except (UnauthorizedError, TokenRefreshFailed):
+            raise
         except Exception as error:
             errors.append(error)
     # Certains comptes ne publient plus le vieux flux /events/network. L'inventaire
@@ -232,6 +247,8 @@ async def poll(blink) -> list[dict]:
                         result[event["source_event_id"]] = event
                 if not entries:
                     break
+    except (UnauthorizedError, TokenRefreshFailed):
+        raise
     except Exception as error:
         errors.append(error)
     if not successes:

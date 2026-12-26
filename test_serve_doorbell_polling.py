@@ -193,6 +193,43 @@ class DoorbellPollingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(serve.DOORBELL_EVENTS, [])
         self.assertTrue(self.jobs.empty())
 
+    async def test_moniteur_nomme_erreur_auth_vide_journalise_transition_et_retablissement(self):
+        outcomes = [
+            serve.blink_auth.UnauthorizedError(),
+            serve.blink_auth.UnauthorizedError(),
+            [],
+        ]
+        index = {"i": 0}
+        stop = threading.Event()
+        recorded_errors = []
+
+        def fake_call(factory, timeout):
+            outcome = outcomes[index["i"]]
+            index["i"] += 1
+            if isinstance(outcome, Exception):
+                raise outcome
+            return outcome
+
+        def fake_wait(interval):
+            recorded_errors.append(serve.DOORBELL_MONITOR_ERROR)
+            if index["i"] >= len(outcomes):
+                stop.set()
+            return stop.is_set()
+
+        blink_worker = SimpleNamespace(call=fake_call)
+        with mock.patch.object(stop, "wait", side_effect=fake_wait), \
+             mock.patch.object(serve, "DOORBELL_MONITOR_STOP", stop), \
+             mock.patch.object(serve, "BLINK", blink_worker), \
+             mock.patch.object(serve, "_journal_direct") as journal:
+            await asyncio.to_thread(serve._doorbell_monitor_loop)
+
+        self.assertEqual(recorded_errors, ["UnauthorizedError", "UnauthorizedError", ""])
+        self.assertEqual(serve.DOORBELL_MONITOR_ERROR, "")
+        messages = [call.args[1] for call in journal.call_args_list]
+        self.assertEqual(len(messages), 2)
+        self.assertIn("UnauthorizedError", messages[0])
+        self.assertEqual(messages[1], serve.msg("surveillance_evenements_retablie"))
+
 
 if __name__ == "__main__":
     unittest.main()

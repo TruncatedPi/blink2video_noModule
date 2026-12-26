@@ -23,7 +23,7 @@ import blink_tls
 import certifi
 from aiohttp import ClientSession, TCPConnector
 
-from blinkpy.auth import Auth, BlinkTwoFARequiredError
+from blinkpy.auth import Auth, BlinkTwoFARequiredError, TokenRefreshFailed, UnauthorizedError
 from blinkpy.blinkpy import Blink
 
 # I-01 : merge_daily.py, serve.py et watch.py dérivent déjà leurs chemins par
@@ -160,6 +160,13 @@ def ask_credentials() -> dict:
     return {"username": username, "password": password}
 
 
+def _parse_updated_at(value) -> float:
+    try:
+        return float(value or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def make_blink(session: ClientSession, login_data: dict) -> Blink:
     """Construit un client Blink avec un flux d'authentification explicite.
 
@@ -171,7 +178,58 @@ def make_blink(session: ClientSession, login_data: dict) -> Blink:
     blink = Blink(session=session)
     blink.auth = Auth(login_data, no_prompt=True, session=session,
                       callback=lambda: save_session(blink))
+    blink.auth._blink2video_updated_at = _parse_updated_at(login_data.get("updated_at"))
     return blink
+
+
+def sync_saved_tokens(blink: Blink, *, force: bool = False) -> str:
+    """Synchronise les jetons OAuth de ``blink.auth`` depuis ``blink_auth.json``.
+
+    Retourne :
+      - ``"none"`` : pas d'objet ``auth`` ou aucun fichier de session valide ;
+      - ``"unchanged"`` : déjà à jour (ou fichier plus ancien sans ``force``) ;
+      - ``"updated"`` : jetons mis à jour en mémoire ;
+      - ``"reconnect"`` : compte/région/hôte différent, reconnexion requise.
+    """
+    auth = getattr(blink, "auth", None)
+    if auth is None:
+        return "none"
+    saved = load_saved_session()
+    if not saved:
+        return "none"
+
+    for field in ("account_id", "region_id", "host"):
+        saved_val = saved.get(field)
+        current_val = getattr(auth, field, None)
+        if saved_val and current_val and str(saved_val) != str(current_val):
+            return "reconnect"
+
+    saved_updated = _parse_updated_at(saved.get("updated_at"))
+    current_updated = _parse_updated_at(getattr(auth, "_blink2video_updated_at", 0))
+    if (saved.get("token"), saved.get("refresh_token")) == (
+        getattr(auth, "token", None),
+        getattr(auth, "refresh_token", None),
+    ):
+        auth._blink2video_updated_at = max(current_updated, saved_updated)
+        return "unchanged"
+
+    saved_exp = _parse_updated_at(saved.get("expiration_date"))
+    current_exp = _parse_updated_at(getattr(auth, "expiration_date", 0))
+    if not force and saved_updated <= current_updated and saved_exp <= current_exp:
+        return "unchanged"
+
+    auth_data = getattr(auth, "data", None)
+    for field in (
+        "token", "refresh_token", "expires_in", "expiration_date",
+        "hardware_id", "client_id", "user_id",
+    ):
+        if field in saved and saved[field] is not None:
+            setattr(auth, field, saved[field])
+            if isinstance(auth_data, dict):
+                auth_data[field] = saved[field]
+    auth.is_errored = False
+    auth._blink2video_updated_at = saved_updated
+    return "updated"
 
 
 async def prompt_2fa_code(attempt: int) -> str:
@@ -288,6 +346,7 @@ def save_session(blink: Blink) -> None:
                 if os.name != "nt":
                     os.chmod(temporary, stat_module.S_IRUSR | stat_module.S_IWUSR)
                 temporary.replace(CONFIG)
+                blink.auth._blink2video_updated_at = data["updated_at"]
             finally:
                 temporary.unlink(missing_ok=True)
     except runtime.BusyError:
