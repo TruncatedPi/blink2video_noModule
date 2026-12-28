@@ -616,6 +616,40 @@ class TestSyncLessArmedState(unittest.TestCase):
                 handler.set_armed("system", "sys-key", False)
         cam.snap_picture.assert_not_awaited()
 
+    def test_set_armed_system_updates_armed_state_cache_to_avoid_double_snap(self):
+        cam = SimpleNamespace(
+            name="Doorbell",
+            camera_type="doorbell",
+            product_type="lotus",
+            snap_picture=mock.AsyncMock(return_value={"id": 200, "command": "thumbnail"}),
+        )
+        sync = SimpleNamespace(
+            name="Doorbell",
+            network_id="498256",
+            sync_id="167612",
+            arm=True,
+            cameras={"Doorbell": cam},
+            async_arm=mock.AsyncMock(return_value={"id": 100}),
+            get_network_info=mock.AsyncMock(return_value=True),
+        )
+        blink = SimpleNamespace(
+            sync={"Doorbell": sync},
+            homescreen={"networks": [{"id": 498256, "armed": False}], "sync_modules": []},
+            get_homescreen=mock.AsyncMock(),
+        )
+        handler = serve.Handler.__new__(serve.Handler)
+        handler.paths = {}
+        armed_cache = {}
+        with mock.patch.object(serve, "DOORBELL_NETWORK_ARMED_STATE", armed_cache), \
+             mock.patch.object(serve.BLINK, "find_system", return_value=sync), \
+             mock.patch.object(serve.BLINK, "call", side_effect=lambda fn, timeout=60.0: asyncio.run(fn(blink))):
+            warning = handler.set_armed("system", "sys-key", False)
+            self.assertIsNone(warning)
+            self.assertIs(armed_cache["498256"], False)
+            self.assertEqual(cam.snap_picture.await_count, 1)
+            asyncio.run(serve._synchroniser_changement_armement_sonnettes(blink))
+            self.assertEqual(cam.snap_picture.await_count, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

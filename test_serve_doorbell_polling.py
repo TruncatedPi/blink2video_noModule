@@ -60,6 +60,7 @@ class DoorbellPollingTests(unittest.IsolatedAsyncioTestCase):
             (blink_events, "request_event_media", self.request_media),
             (serve, "DOORBELL_EVENTS", []),
             (serve, "DOORBELL_SEEN_EVENTS", {}),
+            (serve, "DOORBELL_NETWORK_ARMED_STATE", {}),
             (serve, "DOORBELL_RECORD_QUEUE", self.jobs),
             (serve, "DOORBELL_MONITOR_ERROR", ""),
             (serve, "MODULE_SLOT_INFO", {}),
@@ -229,6 +230,39 @@ class DoorbellPollingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(messages), 2)
         self.assertIn("UnauthorizedError", messages[0])
         self.assertEqual(messages[1], serve.msg("surveillance_evenements_retablie"))
+
+    async def test_changement_armement_externe_reveille_sonnette_sans_module(self):
+        cam = self.blink.sync["7"].cameras["Front Door"]
+        cam.camera_type = "doorbell"
+        cam.snap_picture = mock.AsyncMock(return_value={"id": 1})
+        with mock.patch.object(serve, "_journal_direct"):
+            await self.poll_and_publish()
+            cam.snap_picture.assert_not_awaited()
+            self.assertIs(serve.DOORBELL_NETWORK_ARMED_STATE["7"], True)
+
+            self.home["networks"][0]["armed"] = False
+            await self.poll_and_publish()
+            self.assertEqual(cam.snap_picture.await_count, 1)
+            self.assertIs(serve.DOORBELL_NETWORK_ARMED_STATE["7"], False)
+
+            await self.poll_and_publish()
+            self.assertEqual(cam.snap_picture.await_count, 1)
+
+            self.home["networks"][0]["armed"] = True
+            await self.poll_and_publish()
+            self.assertEqual(cam.snap_picture.await_count, 2)
+            self.assertIs(serve.DOORBELL_NETWORK_ARMED_STATE["7"], True)
+
+    async def test_changement_armement_externe_ignore_reseau_avec_sync_module(self):
+        cam = self.blink.sync["7"].cameras["Front Door"]
+        cam.camera_type = "doorbell"
+        cam.snap_picture = mock.AsyncMock(return_value={"id": 1})
+        self.home["sync_modules"] = [{"id": 900, "network_id": 7}]
+        with mock.patch.object(serve, "_journal_direct"):
+            await self.poll_and_publish()
+            self.home["networks"][0]["armed"] = False
+            await self.poll_and_publish()
+        cam.snap_picture.assert_not_awaited()
 
 
 if __name__ == "__main__":

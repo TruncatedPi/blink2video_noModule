@@ -769,6 +769,7 @@ def _charger_evenements_vus() -> dict[str, float]:
 DOORBELL_EVENTS: list[dict] = _charger_evenements_sonnette()
 DOORBELL_EVENTS_LOCK = threading.Lock()
 DOORBELL_SEEN_EVENTS: dict[str, float] = _charger_evenements_vus()
+DOORBELL_NETWORK_ARMED_STATE: dict[str, bool] = {}
 DOORBELL_MONITOR_ERROR = ""
 DOORBELL_MONITOR_STOP = threading.Event()
 DOORBELL_MONITOR_THREAD: threading.Thread | None = None
@@ -802,6 +803,7 @@ async def _poll_doorbells_async(blink_instance) -> list[dict]:
         if len(candidates) == 1:
             event["camera_key"] = candidates[0]
 
+    await _synchroniser_changement_armement_sonnettes(blink_instance)
     return events
 
 
@@ -954,7 +956,7 @@ def _doorbell_monitor_loop() -> None:
         interval = max(2, int(reglages.get("doorbell_poll_interval_seconds", 30)))
         if reglages.get("doorbell_alerts_enabled", True):
             try:
-                events = BLINK.call(_poll_doorbells_async, timeout=30)
+                events = BLINK.call(_poll_doorbells_async, timeout=45)
                 if DOORBELL_MONITOR_STOP.is_set():
                     break
                 DOORBELL_MONITOR_ERROR = ""
@@ -3247,7 +3249,7 @@ def _preparer_reglages_web(payload: dict) -> tuple[str, dict]:
     return dossier, reglages
 
 
-async def _reveiller_sonnettes_sans_module(blink, sync) -> None:
+async def _reveiller_sonnettes_sans_module(blink, sync, *, timeout: float = 20.0) -> bool:
     """Réveille une sonnette sans Sync Module (BlinkLotus) après Arm/Disarm.
 
     Sans module de synchronisation, ``POST .../state/arm|disarm`` ne modifie
@@ -3263,8 +3265,9 @@ async def _reveiller_sonnettes_sans_module(blink, sync) -> None:
         for m in (home.get("sync_modules") or [])
     )
     if has_sync_module:
-        return
+        return False
     is_lotus_sync = type(sync).__name__ == "BlinkLotus"
+    reussi = False
     for camera in (getattr(sync, "cameras", None) or {}).values():
         is_doorbell = (
             is_lotus_sync
@@ -3278,12 +3281,47 @@ async def _reveiller_sonnettes_sans_module(blink, sync) -> None:
         if not callable(snap):
             continue
         try:
-            await asyncio.wait_for(snap(), timeout=25)
+            await asyncio.wait_for(snap(), timeout=timeout)
+            reussi = True
         except Exception as error:
             _journal_direct(
                 getattr(camera, "name", "sonnette"),
                 f"sync armement (thumbnail) : {type(error).__name__}: {error}",
             )
+    return reussi
+
+
+async def _synchroniser_changement_armement_sonnettes(blink_instance) -> None:
+    """Détecte un changement Arm/Disarm fait hors de l'UI (ex. app mobile Blink)
+    et réveille les sonnettes sans Sync Module pour qu'elles synchronisent aussitôt."""
+    home = getattr(blink_instance, "homescreen", None) or {}
+    networks_armed = {
+        str(net["id"]): net["armed"]
+        for net in (home.get("networks") or [])
+        if isinstance(net, dict)
+        and net.get("id") is not None
+        and isinstance(net.get("armed"), bool)
+    }
+    if not networks_armed:
+        return
+    sync_module_networks = {
+        str(m.get("network_id") or "")
+        for m in (home.get("sync_modules") or [])
+        if isinstance(m, dict) and m.get("network_id") is not None
+    }
+    for sync in (getattr(blink_instance, "sync", None) or {}).values():
+        nid = str(getattr(sync, "network_id", "") or "")
+        if not nid or nid not in networks_armed or nid in sync_module_networks:
+            continue
+        current_armed = networks_armed[nid]
+        previous = DOORBELL_NETWORK_ARMED_STATE.get(nid)
+        DOORBELL_NETWORK_ARMED_STATE[nid] = current_armed
+        if previous is not None and previous != current_armed:
+            _journal_direct(
+                "sonnette",
+                f"armement reseau {nid} -> {current_armed}, reveil thumbnail",
+            )
+            await _reveiller_sonnettes_sans_module(blink_instance, sync, timeout=20.0)
 
 
 def _system_armed(sync, home: dict) -> bool:
@@ -3799,9 +3837,15 @@ class Handler(serveweb.Handler):
                                 pass
                         home = getattr(_blink, "homescreen", None) or {}
                         if _system_armed(sync, home) == bool(armed):
+                            nid = str(getattr(sync, "network_id", "") or "")
+                            if nid:
+                                DOORBELL_NETWORK_ARMED_STATE[nid] = bool(armed)
                             await _reveiller_sonnettes_sans_module(_blink, sync)
                             return blink_message
                         raise RuntimeError(blink_message)
+                    nid = str(getattr(sync, "network_id", "") or "")
+                    if nid:
+                        DOORBELL_NETWORK_ARMED_STATE[nid] = bool(armed)
                     await _reveiller_sonnettes_sans_module(_blink, sync)
                     return None
                 _, camera = BLINK.find_camera(_blink, identity)
