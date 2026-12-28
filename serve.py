@@ -3247,6 +3247,45 @@ def _preparer_reglages_web(payload: dict) -> tuple[str, dict]:
     return dossier, reglages
 
 
+async def _reveiller_sonnettes_sans_module(blink, sync) -> None:
+    """Réveille une sonnette sans Sync Module (BlinkLotus) après Arm/Disarm.
+
+    Sans module de synchronisation, ``POST .../state/arm|disarm`` ne modifie
+    que l'indicateur cloud sans pousser de réveil radio LFR : la sonnette peut
+    ignorer le changement pendant des heures jusqu'au prochain événement ou appui.
+    Un ``snap_picture()`` (``thumbnail``) en Wi-Fi force une synchronisation
+    immédiate de la configuration côté matériel.
+    """
+    home = getattr(blink, "homescreen", None) or {}
+    nid = str(getattr(sync, "network_id", "") or "")
+    has_sync_module = bool(nid) and any(
+        isinstance(m, dict) and str(m.get("network_id") or "") == nid
+        for m in (home.get("sync_modules") or [])
+    )
+    if has_sync_module:
+        return
+    is_lotus_sync = type(sync).__name__ == "BlinkLotus"
+    for camera in (getattr(sync, "cameras", None) or {}).values():
+        is_doorbell = (
+            is_lotus_sync
+            or str(getattr(camera, "camera_type", "") or "").strip().lower() == "doorbell"
+            or str(getattr(camera, "product_type", "") or "").strip().lower() == "lotus"
+            or type(camera).__name__ == "BlinkDoorbell"
+        )
+        if not is_doorbell:
+            continue
+        snap = getattr(camera, "snap_picture", None)
+        if not callable(snap):
+            continue
+        try:
+            await asyncio.wait_for(snap(), timeout=25)
+        except Exception as error:
+            _journal_direct(
+                getattr(camera, "name", "sonnette"),
+                f"sync armement (thumbnail) : {type(error).__name__}: {error}",
+            )
+
+
 def _system_armed(sync, home: dict) -> bool:
     """Lit l'armement réel du réseau depuis homescreen['networks'] en priorité.
 
@@ -3760,8 +3799,10 @@ class Handler(serveweb.Handler):
                                 pass
                         home = getattr(_blink, "homescreen", None) or {}
                         if _system_armed(sync, home) == bool(armed):
+                            await _reveiller_sonnettes_sans_module(_blink, sync)
                             return blink_message
                         raise RuntimeError(blink_message)
+                    await _reveiller_sonnettes_sans_module(_blink, sync)
                     return None
                 _, camera = BLINK.find_camera(_blink, identity)
                 reponse = await camera.async_arm(armed)

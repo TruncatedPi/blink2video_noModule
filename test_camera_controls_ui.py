@@ -483,6 +483,139 @@ class TestSyncLessArmedState(unittest.TestCase):
         self.assertEqual(res["warning"], "No Cameras Enabled for Motion")
         self.assertIs(res["systems"][0]["armed"], False)
 
+    def test_set_armed_system_wakes_syncless_doorbell_with_snap_picture(self):
+        for armed, reponse in (
+            (True, {"id": 100}),
+            (False, {"id": 101}),
+            (True, {"message": "No Cameras Enabled for Motion"}),
+            (False, {"message": "No Cameras Enabled for Motion"}),
+        ):
+            with self.subTest(armed=armed, reponse=reponse):
+                cam = SimpleNamespace(
+                    name="Doorbell",
+                    camera_type="doorbell",
+                    product_type="lotus",
+                    snap_picture=mock.AsyncMock(return_value={"id": 200, "command": "thumbnail"}),
+                )
+                sync = SimpleNamespace(
+                    name="Doorbell",
+                    network_id="498256",
+                    sync_id="167612",
+                    arm=not armed,
+                    cameras={"Doorbell": cam},
+                    async_arm=mock.AsyncMock(return_value=reponse),
+                    get_network_info=mock.AsyncMock(return_value=True),
+                )
+                blink = SimpleNamespace(
+                    sync={"Doorbell": sync},
+                    homescreen={"networks": [{"id": 498256, "armed": armed}], "sync_modules": []},
+                    get_homescreen=mock.AsyncMock(),
+                )
+                handler = serve.Handler.__new__(serve.Handler)
+                handler.paths = {}
+                with mock.patch.object(serve.BLINK, "find_system", return_value=sync), \
+                     mock.patch.object(serve.BLINK, "call", side_effect=lambda fn, timeout=60.0: asyncio.run(fn(blink))):
+                    warning = handler.set_armed("system", "sys-key", armed)
+                cam.snap_picture.assert_awaited_once()
+                if "message" in reponse:
+                    self.assertEqual(warning, reponse["message"])
+                else:
+                    self.assertIsNone(warning)
+
+    def test_set_armed_system_skips_snap_when_sync_module_present(self):
+        cam = SimpleNamespace(
+            name="Doorbell",
+            camera_type="doorbell",
+            product_type="lotus",
+            snap_picture=mock.AsyncMock(),
+        )
+        sync = SimpleNamespace(
+            name="Home",
+            network_id="498256",
+            sync_id="900",
+            arm=False,
+            cameras={"Doorbell": cam},
+            async_arm=mock.AsyncMock(return_value={"id": 100}),
+            get_network_info=mock.AsyncMock(return_value=True),
+        )
+        blink = SimpleNamespace(
+            sync={"Home": sync},
+            homescreen={
+                "networks": [{"id": 498256, "armed": True}],
+                "sync_modules": [{"id": 900, "network_id": 498256}],
+            },
+            get_homescreen=mock.AsyncMock(),
+        )
+        handler = serve.Handler.__new__(serve.Handler)
+        handler.paths = {}
+        with mock.patch.object(serve.BLINK, "find_system", return_value=sync), \
+             mock.patch.object(serve.BLINK, "call", side_effect=lambda fn, timeout=60.0: asyncio.run(fn(blink))):
+            warning = handler.set_armed("system", "sys-key", True)
+        self.assertIsNone(warning)
+        cam.snap_picture.assert_not_awaited()
+
+    def test_set_armed_system_ignores_snap_picture_failure_after_arm_succeeds(self):
+        for exc in (RuntimeError("timeout"), asyncio.TimeoutError()):
+            with self.subTest(exc=type(exc).__name__):
+                cam = SimpleNamespace(
+                    name="Doorbell",
+                    camera_type="doorbell",
+                    product_type="lotus",
+                    snap_picture=mock.AsyncMock(side_effect=exc),
+                )
+                sync = SimpleNamespace(
+                    name="Doorbell",
+                    network_id="498256",
+                    sync_id="167612",
+                    arm=False,
+                    cameras={"Doorbell": cam},
+                    async_arm=mock.AsyncMock(return_value={"id": 100}),
+                    get_network_info=mock.AsyncMock(return_value=True),
+                )
+                blink = SimpleNamespace(
+                    sync={"Doorbell": sync},
+                    homescreen={"networks": [{"id": 498256, "armed": True}], "sync_modules": []},
+                    get_homescreen=mock.AsyncMock(),
+                )
+                handler = serve.Handler.__new__(serve.Handler)
+                handler.paths = {}
+                with mock.patch.object(serve.BLINK, "find_system", return_value=sync), \
+                     mock.patch.object(serve.BLINK, "call", side_effect=lambda fn, timeout=60.0: asyncio.run(fn(blink))), \
+                     mock.patch.object(serve, "_journal_direct") as journal:
+                    warning = handler.set_armed("system", "sys-key", True)
+                self.assertIsNone(warning)
+                cam.snap_picture.assert_awaited_once()
+                journal.assert_called_once()
+
+    def test_set_armed_system_does_not_snap_when_arm_failed(self):
+        cam = SimpleNamespace(
+            name="Doorbell",
+            camera_type="doorbell",
+            product_type="lotus",
+            snap_picture=mock.AsyncMock(),
+        )
+        sync = SimpleNamespace(
+            name="Doorbell",
+            network_id="498256",
+            sync_id="167612",
+            arm=True,
+            cameras={"Doorbell": cam},
+            async_arm=mock.AsyncMock(return_value={"code": 307, "message": "System is busy"}),
+            get_network_info=mock.AsyncMock(return_value=True),
+        )
+        blink = SimpleNamespace(
+            sync={"Doorbell": sync},
+            homescreen={"networks": [{"id": 498256, "armed": True}], "sync_modules": []},
+            get_homescreen=mock.AsyncMock(),
+        )
+        handler = serve.Handler.__new__(serve.Handler)
+        handler.paths = {}
+        with mock.patch.object(serve.BLINK, "find_system", return_value=sync), \
+             mock.patch.object(serve.BLINK, "call", side_effect=lambda fn, timeout=60.0: asyncio.run(fn(blink))):
+            with self.assertRaisesRegex(RuntimeError, "System is busy"):
+                handler.set_armed("system", "sys-key", False)
+        cam.snap_picture.assert_not_awaited()
+
 
 if __name__ == "__main__":
     unittest.main()
