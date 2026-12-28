@@ -513,6 +513,18 @@ const I18N = {
     "directRetention.applying": "Application…",
     "directRetention.saved": "Règles enregistrées ✓",
     "directRetention.applied": "{scanned} analysé(s) · {discarded} écarté(s) · {deleted} supprimé(s)",
+    "directClearDay.button": "Tout effacer ({n})",
+    "directClearDay.title": "Supprimer définitivement tous les enregistrements directs de cette journée",
+    "directClearDay.label": "Effacer une date",
+    "directClearDay.action": "Effacer ce jour",
+    "directClearDay.deleting": "Suppression…",
+    "directClearDay.pickDate": "Choisissez une date à effacer.",
+    "directClearDay.confirm": "Supprimer définitivement les {n} enregistrement(s) du {date} ?",
+    "directClearDay.confirmCamera": "Supprimer définitivement les {n} enregistrement(s) de {camera} du {date} ?",
+    "directClearDay.confirmDate": "Supprimer définitivement tous les enregistrements directs du {date} ?",
+    "directClearDay.confirmDateCamera": "Supprimer définitivement tous les enregistrements directs de {camera} du {date} ?",
+    "directClearDay.done": "{date} : {deleted} enregistrement(s) supprimé(s)",
+    "directClearDay.none": "{date} : aucun enregistrement trouvé",
   },
   en: {
     "view.live": "Live Views", "view.direct": "Live Recordings",
@@ -847,6 +859,18 @@ const I18N = {
     "directRetention.applying": "Applying…",
     "directRetention.saved": "Rules saved ✓",
     "directRetention.applied": "{scanned} scanned · {discarded} discarded · {deleted} deleted",
+    "directClearDay.button": "Clear day ({n})",
+    "directClearDay.title": "Permanently delete all live recordings from this date",
+    "directClearDay.label": "Clear date",
+    "directClearDay.action": "Clear day",
+    "directClearDay.deleting": "Deleting…",
+    "directClearDay.pickDate": "Pick a date to clear.",
+    "directClearDay.confirm": "Permanently delete all {n} live recording(s) from {date}?",
+    "directClearDay.confirmCamera": "Permanently delete all {n} live recording(s) for {camera} from {date}?",
+    "directClearDay.confirmDate": "Permanently delete all live recordings from {date}?",
+    "directClearDay.confirmDateCamera": "Permanently delete all live recordings for {camera} from {date}?",
+    "directClearDay.done": "{date}: {deleted} recording(s) deleted",
+    "directClearDay.none": "{date}: no recordings found",
   },
   // Allemand (issue #176) : une clé absente se rend en anglais, voir t().
   de: {
@@ -1246,6 +1270,18 @@ const I18N = {
     "directRetention.applying": "Wird angewendet…",
     "directRetention.saved": "Regeln gespeichert ✓",
     "directRetention.applied": "{scanned} geprüft · {discarded} aussortiert · {deleted} gelöscht",
+    "directClearDay.button": "Tag löschen ({n})",
+    "directClearDay.title": "Alle Live-Aufnahmen dieses Tages endgültig löschen",
+    "directClearDay.label": "Datum löschen",
+    "directClearDay.action": "Tag löschen",
+    "directClearDay.deleting": "Wird gelöscht…",
+    "directClearDay.pickDate": "Wählen Sie ein Datum zum Löschen.",
+    "directClearDay.confirm": "Alle {n} Live-Aufnahme(n) vom {date} endgültig löschen?",
+    "directClearDay.confirmCamera": "Alle {n} Live-Aufnahme(n) von {camera} vom {date} endgültig löschen?",
+    "directClearDay.confirmDate": "Alle Live-Aufnahmen vom {date} endgültig löschen?",
+    "directClearDay.confirmDateCamera": "Alle Live-Aufnahmen von {camera} vom {date} endgültig löschen?",
+    "directClearDay.done": "{date}: {deleted} Aufnahme(n) gelöscht",
+    "directClearDay.none": "{date}: keine Aufnahmen gefunden",
   },
 };
 let _lang = "fr";
@@ -4000,11 +4036,13 @@ function changerPageClips(page, direction, taille = clipsParPage) {
 }
 
 let _directRetentionMessage = null;
+let _directClearDateValue = "";
 
 function barreRetentionDirects() {
   const cfg = (typeof data !== "undefined" && data?.direct_retention) || { discard_days: 10, delete_days: 20 };
   const discardDays = cfg.discard_days ?? 10;
   const deleteDays = cfg.delete_days ?? 20;
+  const pickedDate = typeof _directClearDateValue !== "undefined" ? _directClearDateValue : "";
   const msgObj = (typeof _directRetentionMessage !== "undefined" && _directRetentionMessage)
     ? _directRetentionMessage
     : null;
@@ -4023,6 +4061,11 @@ function barreRetentionDirects() {
     <span class="sub tiny">${h(t("directRetention.hint"))}</span>
     <button type="button" class="act" data-action="direct-retention-save">${h(t("directRetention.save"))}</button>
     <button type="button" class="act primary" data-action="direct-retention-apply">${h(t("directRetention.applyNow"))}</button>
+    <span class="directRetentionSep" aria-hidden="true"></span>
+    <label class="directRetentionField">${h(t("directClearDay.label"))}
+      <input type="date" id="directClearDate" value="${h(pickedDate)}">
+    </label>
+    <button type="button" class="act out" data-action="direct-delete-picked-day">${h(t("directClearDay.action"))}</button>
     <span id="directRetentionStatus" class="${statusClass}">${statusText}</span>
   </div>`;
 }
@@ -4070,6 +4113,80 @@ async function enregistrerRetentionDirects(applyNow, bouton = null) {
         statusEl.className = "directRetentionStatus";
         statusEl.textContent = savedText;
       }
+    }
+  } catch (err) {
+    const errMsg = String(err);
+    _directRetentionMessage = { text: errMsg, isError: true };
+    if (statusEl) {
+      statusEl.className = "directRetentionStatus error";
+      statusEl.textContent = errMsg;
+    }
+  } finally {
+    if (bouton && bouton.isConnected) {
+      bouton.disabled = false;
+      bouton.textContent = prevText;
+    }
+  }
+}
+
+async function supprimerDirectsJour(day, count = null, bouton = null) {
+  const dayStr = String(day || "").trim();
+  const statusEl = $("directRetentionStatus");
+  if (!dayStr) {
+    const errMsg = t("directClearDay.pickDate");
+    _directRetentionMessage = { text: errMsg, isError: true };
+    if (statusEl) {
+      statusEl.className = "directRetentionStatus error";
+      statusEl.textContent = errMsg;
+    }
+    return;
+  }
+  const camera = ($("camera")?.value || "").trim();
+  const dateLabel = (typeof dateLocale === "function" ? dateLocale(dayStr) : dayStr) || dayStr;
+  let prompt;
+  if (typeof count === "number" && count > 0) {
+    prompt = tf(camera ? "directClearDay.confirmCamera" : "directClearDay.confirm", {
+      n: count, date: dateLabel, camera,
+    });
+  } else {
+    prompt = tf(camera ? "directClearDay.confirmDateCamera" : "directClearDay.confirmDate", {
+      date: dateLabel, camera,
+    });
+  }
+  if (!confirm(prompt)) return;
+
+  _directClearDateValue = dayStr;
+  const prevText = bouton ? bouton.textContent : "";
+  if (bouton) {
+    bouton.disabled = true;
+    bouton.textContent = t("directClearDay.deleting");
+  }
+  try {
+    const resp = await fetch("/api/direct-delete-day", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ day: dayStr, camera }),
+    });
+    const res = await lireJSON(resp);
+    if (!resp.ok || res.error) {
+      const errMsg = String(res.error || `HTTP ${resp.status}`);
+      _directRetentionMessage = { text: errMsg, isError: true };
+      if (statusEl) {
+        statusEl.className = "directRetentionStatus error";
+        statusEl.textContent = errMsg;
+      }
+      return;
+    }
+    const deleted = Number(res.deleted ?? 0);
+    const summary = deleted > 0
+      ? tf("directClearDay.done", { date: dateLabel, deleted })
+      : tf("directClearDay.none", { date: dateLabel });
+    _directRetentionMessage = { text: summary, isError: false };
+    if (deleted > 0) {
+      await load();
+    } else if (statusEl) {
+      statusEl.className = "directRetentionStatus";
+      statusEl.textContent = summary;
     }
   } catch (err) {
     const errMsg = String(err);
@@ -4137,10 +4254,22 @@ function renderClips() {
   const navigation = navigationClips(clips.length, pages);
   const days = [...new Set(tranche.map((c) => c.day))];
   trancheAffichee = tranche;
-  $("list").innerHTML = barreRetention + (barrePaginationHaute ? navigation : "") + barreSelectionPage() + days.map((day) => `
-    <h2>${h(dateLocale(day))}</h2>
-    <div class="grid">${tranche.filter((c) => c.day === day).map(card).join("")}</div>
-  `).join("") + navigation;
+  $("list").innerHTML = barreRetention + (barrePaginationHaute ? navigation : "") + barreSelectionPage() + days.map((day) => {
+    const heading = kindAttendu === "direct"
+      ? (() => {
+          const camFilter = $("camera").value;
+          const n = genre.filter((c) => c.day === day && (!camFilter || c.camera === camFilter)).length;
+          return `<div class="dayHeader">
+      <h2>${h(dateLocale(day))}</h2>
+      <button type="button" class="act out directDeleteDay"
+              data-action="direct-delete-day" data-day="${h(day)}" data-count="${n}"
+              title="${h(t("directClearDay.title"))}">${h(tf("directClearDay.button", { n }))}</button>
+    </div>`;
+        })()
+      : `<h2>${h(dateLocale(day))}</h2>`;
+    return `${heading}
+    <div class="grid">${tranche.filter((c) => c.day === day).map(card).join("")}</div>`;
+  }).join("") + navigation;
   majSelectionPage();
   preparerLecteursClips();
 }
@@ -5645,6 +5774,21 @@ $("list").addEventListener("click", (event) => {
       break;
     case "direct-retention-apply":
       if (typeof enregistrerRetentionDirects === "function") enregistrerRetentionDirects(true, cible);
+      break;
+    case "direct-delete-day":
+      if (typeof supprimerDirectsJour === "function") {
+        supprimerDirectsJour(cible.dataset.day, Number(cible.dataset.count || 0), cible);
+      }
+      break;
+    case "direct-delete-picked-day":
+      if (typeof supprimerDirectsJour === "function") {
+        const picked = ($("directClearDate")?.value || "").trim();
+        const camFilter = ($("camera")?.value || "").trim();
+        const matches = Array.isArray(data?.clips)
+          ? data.clips.filter((c) => c.kind === "direct" && c.day === picked && (!camFilter || c.camera === camFilter)).length
+          : 0;
+        supprimerDirectsJour(picked, matches > 0 ? matches : null, cible);
+      }
       break;
   }
 });

@@ -240,9 +240,139 @@ console.log(JSON.stringify(out));
         self.assertIn('value="20"', out["defaultHtml"])
         self.assertIn('data-action="direct-retention-save"', out["defaultHtml"])
         self.assertIn('data-action="direct-retention-apply"', out["defaultHtml"])
+        self.assertIn('id="directClearDate"', out["defaultHtml"])
+        self.assertIn('data-action="direct-delete-picked-day"', out["defaultHtml"])
         self.assertIn('value="7"', out["customHtml"])
         self.assertIn('value="30"', out["customHtml"])
         self.assertIn("4 scanned · 1 discarded · 1 deleted", out["customHtml"])
+
+    def test_supprimer_directs_jour_respects_timezone_and_camera_filter(self) -> None:
+        tz = serve.ZoneInfo("America/Phoenix")
+        # 2026-12-27 02:30Z is 2026-12-26 19:30 in America/Phoenix (UTC-7).
+        v_dec26_late = self._write_direct_video(
+            "FrontDoor", dt.datetime(2026, 12, 27, 2, 30, 0, tzinfo=dt.timezone.utc), "aaaaaaaaaaaa"
+        )
+        # 2026-12-27 15:00Z is 2026-12-27 08:00 in America/Phoenix.
+        v_dec27_front = self._write_direct_video(
+            "FrontDoor", dt.datetime(2026, 12, 27, 15, 0, 0, tzinfo=dt.timezone.utc), "bbbbbbbbbbbb"
+        )
+        v_dec27_back = self._write_direct_video(
+            "BackDoor", dt.datetime(2026, 12, 27, 16, 0, 0, tzinfo=dt.timezone.utc), "cccccccccccc"
+        )
+
+        rel_front = f"FrontDoor/{v_dec27_front.relative_to(self.paths['direct'] / 'FrontDoor').as_posix()}"
+        rel_late = f"FrontDoor/{v_dec26_late.relative_to(self.paths['direct'] / 'FrontDoor').as_posix()}"
+        serve._ecrire_exclusion_directe(self.paths, {rel_front, rel_late})
+
+        thumb_front = (self.paths["thumbs"] / "direct" / rel_front).with_suffix(".jpg")
+        thumb_front.parent.mkdir(parents=True, exist_ok=True)
+        thumb_front.write_bytes(b"thumb")
+
+        # Filter to FrontDoor on 2026-12-27: must delete only v_dec27_front.
+        res1 = serve.supprimer_directs_jour(self.paths, tz, "2026-12-27", "FrontDoor")
+        self.assertEqual(res1, {"ok": True, "day": "2026-12-27", "camera": "FrontDoor", "deleted": 1, "errors": 0})
+        self.assertFalse(v_dec27_front.exists())
+        self.assertFalse(thumb_front.exists())
+        self.assertTrue(v_dec26_late.is_file())
+        self.assertTrue(v_dec27_back.is_file())
+        self.assertEqual(serve._lire_exclusion_directe(self.paths), {rel_late})
+
+        # Delete remaining 2026-12-27 across all cameras -> removes BackDoor & empty dirs.
+        res2 = serve.supprimer_directs_jour(self.paths, tz, "2026-12-27")
+        self.assertEqual(res2, {"ok": True, "day": "2026-12-27", "camera": "", "deleted": 1, "errors": 0})
+        self.assertFalse(v_dec27_back.exists())
+        self.assertFalse((self.paths["direct"] / "BackDoor").exists())
+
+        # Now delete 2026-12-26 -> deletes the UTC-2026-12-27 02:30Z recording.
+        res3 = serve.supprimer_directs_jour(self.paths, tz, "2026-12-26")
+        self.assertEqual(res3, {"ok": True, "day": "2026-12-26", "camera": "", "deleted": 1, "errors": 0})
+        self.assertFalse(v_dec26_late.exists())
+        self.assertFalse((self.paths["direct"] / "FrontDoor").exists())
+        self.assertEqual(serve._lire_exclusion_directe(self.paths), set())
+
+    def test_http_post_direct_delete_day_validation_and_deletion(self) -> None:
+        v1 = self._write_direct_video(
+            "FrontDoor", dt.datetime(2026, 12, 26, 18, 0, 0, tzinfo=dt.timezone.utc), "dddddddddddd"
+        )
+        v2 = self._write_direct_video(
+            "FrontDoor", dt.datetime(2026, 12, 26, 19, 0, 0, tzinfo=dt.timezone.utc), "eeeeeeeeeeee"
+        )
+        v_other = self._write_direct_video(
+            "FrontDoor", dt.datetime(2026, 12, 25, 19, 0, 0, tzinfo=dt.timezone.utc), "ffffffffffff"
+        )
+        handler = self._build_handler()
+
+        for bad_day in ("", "2026-13-01", "26-12-2026", "not-a-date", "2026-12-2"):
+            with self.subTest(bad_day=bad_day):
+                code, res = self._call_post(handler, "/api/direct-delete-day", {"day": bad_day})
+                self.assertEqual(code, 400)
+                self.assertIn("error", res)
+
+        code, res = self._call_post(handler, "/api/direct-delete-day", {"day": "2026-12-26"})
+        self.assertEqual(code, 200)
+        self.assertEqual(res, {"ok": True, "day": "2026-12-26", "camera": "", "deleted": 2, "errors": 0})
+        self.assertFalse(v1.exists())
+        self.assertFalse(v2.exists())
+        self.assertTrue(v_other.is_file())
+
+    def test_render_clips_clear_day_button_only_on_direct_view(self) -> None:
+        node = shutil.which("node")
+        if node is None:
+            self.skipTest("node introuvable")
+        source = (Path(__file__).parent / "serve_app.js").read_text(encoding="utf-8")
+        match_render = re.search(r"^function renderClips\(\) \{.*?^\}", source, re.M | re.S)
+        self.assertIsNotNone(match_render)
+        script = f"""
+let viewVal = "direct";
+const boites = {{
+  view: {{ get value() {{ return viewVal; }} }},
+  camera: {{ value: "" }},
+  iaRecherche: {{ value: "" }},
+  iaInhabituels: {{ checked: false }},
+  count: {{ textContent: "" }},
+  filtreCompte: {{ textContent: "" }},
+  list: {{ innerHTML: "" }},
+}};
+const $ = (id) => boites[id];
+const h = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const t = (k) => k;
+const tf = (k, v) => k + ":" + JSON.stringify(v);
+const dateLocale = (d) => "DATE_" + d;
+const nettoyerLecteursClips = () => {{}};
+const preparerLecteursClips = () => {{}};
+const majSelectionPage = () => {{}};
+const navigationClips = () => "";
+const barreSelectionPage = () => "";
+const barreRetentionDirects = () => "<RET/>";
+const card = (c) => `<CARD:${{c.identity}}/>`;
+let clipsParPage = 50;
+let pageClips = 0;
+let barrePaginationHaute = false;
+let trancheAffichee = [];
+const data = {{
+  filtered: false,
+  total_known: {{ direct: 2, clip: 1 }},
+  clips: [
+    {{ kind: "direct", identity: "d1", camera: "FrontDoor", day: "2026-12-26" }},
+    {{ kind: "direct", identity: "d2", camera: "FrontDoor", day: "2026-12-26" }},
+    {{ kind: "clip", identity: "c1", camera: "FrontDoor", day: "2026-12-26" }},
+  ],
+}};
+const visible = () => data.clips.filter((c) => c.kind === (viewVal === "direct" ? "direct" : "clip"));
+{match_render.group(0)}
+renderClips();
+const directHtml = boites.list.innerHTML;
+viewVal = "clips";
+renderClips();
+const clipsHtml = boites.list.innerHTML;
+console.log(JSON.stringify({{ directHtml, clipsHtml }}));
+"""
+        proc = subprocess.run([node, "-"], input=script, capture_output=True, text=True, encoding="utf-8", check=True)
+        out = json.loads(proc.stdout)
+        self.assertIn('data-action="direct-delete-day"', out["directHtml"])
+        self.assertIn('data-day="2026-12-26"', out["directHtml"])
+        self.assertIn('data-count="2"', out["directHtml"])
+        self.assertNotIn('data-action="direct-delete-day"', out["clipsHtml"])
 
 
 if __name__ == "__main__":

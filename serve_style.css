@@ -572,3 +572,26 @@
   .directRetentionStatus.error {
     color: #ffb3ab;
   }
+  .directRetentionSep {
+    width: 1px;
+    height: 20px;
+    background: var(--line, #2a2f3a);
+  }
+  .directRetentionField input[type="date"] {
+    width: auto;
+    text-align: left;
+    color-scheme: dark;
+  }
+  .dayHeader {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 22px 0 10px;
+  }
+  .dayHeader h2 {
+    margin: 0;
+  }
+  .directDeleteDay {
+    margin-left: 0;
+  }

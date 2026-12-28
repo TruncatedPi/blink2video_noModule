@@ -227,6 +227,7 @@ LIBELLES = {
         "camera_config_echec": "Blink a refusé ou n'a pas confirmé le changement de réglage.",
         "direct_retention_jours_invalide": "La durée doit être un entier entre 0 (désactivé) et {maximum} jours.",
         "direct_retention_ordre_invalide": "Le délai avant suppression doit être supérieur ou égal au délai avant mise à l'écart (lorsque les deux sont activés).",
+        "direct_jour_invalide": "Date invalide (format attendu : AAAA-MM-JJ).",
     },
     "en": {
         "aide_desc": "Local interface to watch Blink clips, discard some and bring them back.",
@@ -394,6 +395,7 @@ LIBELLES = {
         "camera_config_echec": "Blink refused or did not confirm the camera setting change.",
         "direct_retention_jours_invalide": "Days must be an integer between 0 (disabled) and {maximum}.",
         "direct_retention_ordre_invalide": "Delete-after days must be greater than or equal to discard-after days when both are enabled.",
+        "direct_jour_invalide": "Invalid date (expected format: YYYY-MM-DD).",
     },
     "de": {
         "aide_desc": "Lokale Oberfläche, um Blink-Clips anzusehen, einige auszusortieren und zurückzuholen.",
@@ -545,6 +547,7 @@ LIBELLES = {
         "camera_config_echec": "Blink hat die Einstellungsänderung abgelehnt oder nicht bestätigt.",
         "direct_retention_jours_invalide": "Die Anzahl der Tage muss eine ganze Zahl zwischen 0 (deaktiviert) und {maximum} sein.",
         "direct_retention_ordre_invalide": "Die Tage bis zum Löschen müssen größer oder gleich den Tagen bis zum Aussortieren sein, wenn beides aktiv ist.",
+        "direct_jour_invalide": "Ungültiges Datum (erwartetes Format: JJJJ-MM-TT).",
     },
 }
 
@@ -1639,6 +1642,86 @@ def appliquer_retention_directs(paths: dict, config: dict | None = None, *,
         "delete_days": delete_days,
         "scanned": scanned,
         "discarded": discarded,
+        "deleted": deleted,
+        "errors": errors,
+    }
+
+
+def supprimer_directs_jour(paths: dict, timezone: ZoneInfo, jour: str,
+                           camera: str = "") -> dict:
+    """Supprime définitivement tous les enregistrements directs d'une date locale."""
+    jour_str = str(jour or "").strip()
+    if len(jour_str) != 10:
+        raise ValueError(msg("direct_jour_invalide"))
+    try:
+        dt.date.fromisoformat(jour_str)
+    except ValueError as error:
+        raise ValueError(msg("direct_jour_invalide")) from error
+
+    camera_filtre = str(camera or "").strip()
+    racine_direct = paths.get("direct") if isinstance(paths, dict) else None
+    if racine_direct is None or not Path(racine_direct).is_dir():
+        return {
+            "ok": True,
+            "day": jour_str,
+            "camera": camera_filtre,
+            "deleted": 0,
+            "errors": 0,
+        }
+
+    racine_path = Path(racine_direct)
+    racine_resolue = racine_path.resolve()
+    racine_thumbs = Path(paths["thumbs"]) if isinstance(paths, dict) and paths.get("thumbs") else None
+    deleted = 0
+    errors = 0
+
+    with _VERROU_EXCLUSION_DIRECTE:
+        exclusion_directe = _lire_exclusion_directe(paths)
+        modifie = False
+        for camera_dir in sorted(
+            p for p in racine_path.iterdir()
+            if p.is_dir() and not p.name.startswith(".")
+        ):
+            if camera_filtre and camera_dir.name != camera_filtre:
+                continue
+            for video in sorted(camera_dir.rglob("*.mp4")):
+                if not md.valid_mp4(video):
+                    continue
+                try:
+                    created = _date_enregistrement_direct(video)
+                except OSError:
+                    errors += 1
+                    continue
+                if created.astimezone(timezone).date().isoformat() != jour_str:
+                    continue
+                identity = f"{camera_dir.name}/{video.relative_to(camera_dir).as_posix()}"
+                try:
+                    chemin = _chemin_direct_confine(racine_path, identity)
+                    chemin.unlink(missing_ok=True)
+                    if racine_thumbs is not None:
+                        thumb = (racine_thumbs / "direct" / Path(identity)).with_suffix(".jpg")
+                        thumb.unlink(missing_ok=True)
+                    for dossier in (chemin.parent, chemin.parent.parent):
+                        if (dossier == racine_resolue
+                                or not runtime.est_relatif_a(dossier, racine_resolue)):
+                            break
+                        try:
+                            dossier.rmdir()
+                        except OSError:
+                            break
+                    if identity in exclusion_directe:
+                        exclusion_directe.discard(identity)
+                        modifie = True
+                    deleted += 1
+                except (OSError, ValueError):
+                    errors += 1
+        if modifie:
+            _ecrire_exclusion_directe(paths, exclusion_directe)
+
+    return {
+        "ok": True,
+        "day": jour_str,
+        "camera": camera_filtre,
         "deleted": deleted,
         "errors": errors,
     }
@@ -6397,6 +6480,18 @@ class Handler(serveweb.Handler):
                 self.send_json(appliquer_retention_directs(self.paths, cfg))
                 return
             self.send_json({"ok": True, **cfg})
+            return
+
+        if route == "/api/direct-delete-day":
+            try:
+                res = supprimer_directs_jour(
+                    self.paths, self.timezone,
+                    payload.get("day", ""), payload.get("camera", ""),
+                )
+            except ValueError as error:
+                self.send_json({"error": str(error)}, 400)
+                return
+            self.send_json(res)
             return
 
         if route == "/api/stop":
